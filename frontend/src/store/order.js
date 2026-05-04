@@ -1,0 +1,141 @@
+import { defineStore } from 'pinia'
+import { api } from './user'
+
+export const useOrderStore = defineStore('order', {
+  state: () => ({
+    orders: [],
+    currentOrder: null,
+    loading: false,
+    error: null
+  }),
+  actions: {
+    async fetchOrders() {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await api.get('/orders')
+        this.orders = response.data
+      } catch (error) {
+        this.error = error.response?.data?.error || '获取订单列表失败'
+      } finally {
+        this.loading = false
+      }
+    },
+    async fetchOrderById(id) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await api.get(`/orders/${id}`)
+        this.currentOrder = response.data
+        return response.data
+      } catch (error) {
+        this.error = error.response?.data?.error || '获取订单详情失败'
+        throw error
+      } finally {
+        this.loading = false
+      }
+    },
+    async createOrder(orderData) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await api.post('/orders', {
+          serviceId: orderData.serviceId,
+          quantity: orderData.quantity,
+          totalAmount: orderData.totalAmount,
+          serviceDate: orderData.serviceDate,
+          remark: orderData.remark
+        })
+        this.orders.push(response.data)
+        return response.data
+      } catch (error) {
+        this.error = error.response?.data?.error || '创建订单失败'
+        throw error
+      } finally {
+        this.loading = false
+      }
+    },
+    async confirmOrder(id) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await api.put(`/orders/${id}/confirm`)
+        const index = this.orders.findIndex(order => order.id === id)
+        if (index !== -1) {
+          this.orders[index] = response.data
+        }
+        if (this.currentOrder?.id === id) {
+          this.currentOrder = response.data
+        }
+        return response.data
+      } catch (error) {
+        this.error = error.response?.data?.error || '确认订单失败'
+        throw error
+      } finally {
+        this.loading = false
+      }
+    },
+    async startService(id) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await api.put(`/orders/${id}/start`)
+        const index = this.orders.findIndex(order => order.id === id)
+        if (index !== -1) {
+          this.orders[index] = response.data
+        }
+        if (this.currentOrder?.id === id) {
+          this.currentOrder = response.data
+        }
+        return response.data
+      } catch (error) {
+        this.error = error.response?.data?.error || '开始服务失败'
+        throw error
+      } finally {
+        this.loading = false
+      }
+    },
+    async completeOrder(id) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await api.put(`/orders/${id}/complete`)
+        const index = this.orders.findIndex(order => order.id === id)
+        if (index !== -1) {
+          this.orders[index] = response.data
+        }
+        if (this.currentOrder?.id === id) {
+          this.currentOrder = response.data
+        }
+        return response.data
+      } catch (error) {
+        this.error = error.response?.data?.error || '完成订单失败'
+        throw error
+      } finally {
+        this.loading = false
+      }
+    },
+    async cancelOrder(id) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await api.put(`/orders/${id}/cancel`, {
+          cancelReason: '用户取消'
+        })
+        const index = this.orders.findIndex(order => order.id === id)
+        if (index !== -1) {
+          this.orders[index] = response.data
+        }
+        if (this.currentOrder?.id === id) {
+          this.currentOrder = response.data
+        }
+        return response.data
+      } catch (error) {
+        this.error = error.response?.data?.error || '取消订单失败'
+        throw error
+      } finally {
+        this.loading = false
+      }
+    }
+  }
+})

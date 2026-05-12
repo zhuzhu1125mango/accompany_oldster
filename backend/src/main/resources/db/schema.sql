@@ -67,20 +67,33 @@ CREATE TABLE IF NOT EXISTS service_types (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
--- 服务表
+-- 服务表（与 ServiceEntity 对齐）
 CREATE TABLE IF NOT EXISTS services (
     id INT PRIMARY KEY AUTO_INCREMENT,
     service_type_id INT NOT NULL,
-    provider_id INT NOT NULL,
-    title VARCHAR(100) NOT NULL,
-    description TEXT NOT NULL,
+    companion_id INT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
     price DECIMAL(10, 2) NOT NULL,
-    duration INT NOT NULL,
+    duration INT NOT NULL DEFAULT 60,
     status INT DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (service_type_id) REFERENCES service_types(id) ON DELETE CASCADE,
-    FOREIGN KEY (provider_id) REFERENCES users(id) ON DELETE CASCADE
+    FOREIGN KEY (companion_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+ALTER TABLE services MODIFY COLUMN duration INT NOT NULL DEFAULT 60;
+
+-- 医院表
+CREATE TABLE IF NOT EXISTS hospitals (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL,
+    address VARCHAR(255),
+    level VARCHAR(20),
+    phone VARCHAR(20),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
 -- 订单状态表
@@ -98,10 +111,14 @@ CREATE TABLE IF NOT EXISTS orders (
     service_id INT NOT NULL,
     user_id INT NOT NULL,
     companion_id INT,
+    hospital_id INT,
     order_status_id INT NOT NULL,
     appointment_time DATETIME NOT NULL,
     actual_service_time DATETIME,
     amount DECIMAL(10, 2) NOT NULL,
+    patient_name VARCHAR(50) NOT NULL,
+    patient_phone VARCHAR(20) NOT NULL,
+    patient_id_card VARCHAR(20),
     payment_method VARCHAR(50),
     payment_time DATETIME,
     completion_time DATETIME,
@@ -113,6 +130,7 @@ CREATE TABLE IF NOT EXISTS orders (
     FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (companion_id) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (hospital_id) REFERENCES hospitals(id) ON DELETE SET NULL,
     FOREIGN KEY (order_status_id) REFERENCES order_statuses(id) ON DELETE CASCADE
 );
 
@@ -223,15 +241,14 @@ CREATE TABLE IF NOT EXISTS reports (
     FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- 插入初始数据
--- 角色
+-- 角色基础数据（少量枚举型数据）
 INSERT INTO roles (name, description) VALUES
-('老人用户', '老年用户角色'),
-('陪诊员', '提供陪诊服务的人员'),
-('社区管理员', '社区管理角色'),
-('系统管理员', '系统最高权限管理员，不可注册');
+('elderly_user', '老年用户角色'),
+('companion', '提供陪诊服务的人员'),
+('community_admin', '社区管理角色'),
+('system_admin', '系统最高权限管理员，不可注册');
 
--- 权限
+-- 权限基础数据
 INSERT INTO permissions (name, description) VALUES
 ('user:read', '读取用户信息'),
 ('user:write', '修改用户信息'),
@@ -248,66 +265,21 @@ INSERT INTO permissions (name, description) VALUES
 ('admin:read', '读取管理信息'),
 ('admin:write', '修改管理信息');
 
--- 角色权限关联
--- 老人用户权限
+-- 角色权限关联 - 老人用户
 INSERT INTO role_permissions (role_id, permission_id) VALUES
-(1, 1), -- user:read
-(1, 2), -- user:write
-(1, 3), -- service:read
-(1, 5), -- order:read
-(1, 6), -- order:write
-(1, 7), -- health:read
-(1, 8), -- health:write
-(1, 9), -- evaluation:read
-(1, 10), -- evaluation:write
-(1, 11), -- feedback:read
-(1, 12); -- feedback:write
+(1, 1), (1, 2), (1, 3), (1, 5), (1, 6), (1, 7), (1, 8), (1, 9), (1, 10), (1, 11), (1, 12);
 
--- 陪诊员权限
+-- 角色权限关联 - 陪诊员
 INSERT INTO role_permissions (role_id, permission_id) VALUES
-(2, 1), -- user:read
-(2, 2), -- user:write
-(2, 3), -- service:read
-(2, 4), -- service:write
-(2, 5), -- order:read
-(2, 6), -- order:write
-(2, 9), -- evaluation:read
-(2, 11), -- feedback:read
-(2, 12); -- feedback:write
+(2, 1), (2, 2), (2, 3), (2, 4), (2, 5), (2, 6), (2, 9), (2, 11), (2, 12);
 
--- 社区管理员权限
+-- 角色权限关联 - 社区管理员
 INSERT INTO role_permissions (role_id, permission_id) VALUES
-(3, 1), -- user:read
-(3, 2), -- user:write
-(3, 3), -- service:read
-(3, 4), -- service:write
-(3, 5), -- order:read
-(3, 6), -- order:write
-(3, 7), -- health:read
-(3, 8), -- health:write
-(3, 9), -- evaluation:read
-(3, 10), -- evaluation:write
-(3, 11), -- feedback:read
-(3, 12), -- feedback:write
-(3, 13), -- admin:read
-(3, 14); -- admin:write
+(3, 1), (3, 2), (3, 3), (3, 4), (3, 5), (3, 6), (3, 7), (3, 8), (3, 9), (3, 10), (3, 11), (3, 12), (3, 13), (3, 14);
 
--- 系统管理员权限（拥有所有权限）
+-- 角色权限关联 - 系统管理员
 INSERT INTO role_permissions (role_id, permission_id) VALUES
-(4, 1), -- user:read
-(4, 2), -- user:write
-(4, 3), -- service:read
-(4, 4), -- service:write
-(4, 5), -- order:read
-(4, 6), -- order:write
-(4, 7), -- health:read
-(4, 8), -- health:write
-(4, 9), -- evaluation:read
-(4, 10), -- evaluation:write
-(4, 11), -- feedback:read
-(4, 12), -- feedback:write
-(4, 13), -- admin:read
-(4, 14); -- admin:write
+(4, 1), (4, 2), (4, 3), (4, 4), (4, 5), (4, 6), (4, 7), (4, 8), (4, 9), (4, 10), (4, 11), (4, 12), (4, 13), (4, 14);
 
 -- 服务类型
 INSERT INTO service_types (name, description) VALUES
@@ -324,22 +296,55 @@ INSERT INTO order_statuses (name, description) VALUES
 ('已完成', '陪诊服务已完成'),
 ('已取消', '订单已取消');
 
--- 测试用户数据（密码统一为：password123）
-INSERT INTO users (username, password, name, phone, email, address, age, gender, status) VALUES
-('admin', '$2a$10$N9qo8uLOickgx2ZMRZoMye.IjzqAKL9xL5jvMFVdNJHvGCgTq/VEq', '系统管理员', '13800138000', 'sysadmin@example.com', '系统管理中心', 40, '男', 1),
-('elderly1', '$2a$10$N9qo8uLOickgx2ZMRZoMye.IjzqAKL9xL5jvMFVdNJHvGCgTq/VEq', '张大爷', '13900139001', 'elderly001@example.com', '幸福小区3号楼201室', 72, '男', 1),
-('companion1', '$2a$10$N9qo8uLOickgx2ZMRZoMye.IjzqAKL9xL5jvMFVdNJHvGCgTq/VEq', '李护士', '13900139002', 'companion001@example.com', '护理中心', 35, '女', 1),
-('community1', '$2a$10$N9qo8uLOickgx2ZMRZoMye.IjzqAKL9xL5jvMFVdNJHvGCgTq/VEq', '王主任', '13900139003', 'community001@example.com', '社区服务中心', 45, '男', 1);
+-- 创建索引以优化查询性能
+-- 用户表索引
+CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
+CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);
+CREATE INDEX IF NOT EXISTS idx_users_status ON users(status);
 
--- 测试用户角色关联（通过用户名和角色名动态获取ID）
-INSERT IGNORE INTO user_roles (user_id, role_id)
-SELECT u.id, r.id FROM users u, roles r WHERE u.username='admin' AND r.name='系统管理员';
+-- 订单表索引
+CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
+CREATE INDEX IF NOT EXISTS idx_orders_companion_id ON orders(companion_id);
+CREATE INDEX IF NOT EXISTS idx_orders_order_status_id ON orders(order_status_id);
+CREATE INDEX IF NOT EXISTS idx_orders_appointment_time ON orders(appointment_time);
 
-INSERT IGNORE INTO user_roles (user_id, role_id)
-SELECT u.id, r.id FROM users u, roles r WHERE u.username='elderly1' AND r.name='老人用户';
+-- 健康档案表索引
+CREATE INDEX IF NOT EXISTS idx_health_records_user_id ON health_records(user_id);
 
-INSERT IGNORE INTO user_roles (user_id, role_id)
-SELECT u.id, r.id FROM users u, roles r WHERE u.username='companion1' AND r.name='陪诊员';
+-- 服务表索引
+CREATE INDEX IF NOT EXISTS idx_services_service_type_id ON services(service_type_id);
+CREATE INDEX IF NOT EXISTS idx_services_companion_id ON services(companion_id);
+CREATE INDEX IF NOT EXISTS idx_services_status ON services(status);
 
-INSERT IGNORE INTO user_roles (user_id, role_id)
-SELECT u.id, r.id FROM users u, roles r WHERE u.username='community1' AND r.name='社区管理员';
+-- 评价表索引
+CREATE INDEX IF NOT EXISTS idx_evaluations_order_id ON evaluations(order_id);
+CREATE INDEX IF NOT EXISTS idx_evaluations_user_id ON evaluations(user_id);
+
+-- 通知表索引
+CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications(is_read);
+
+-- 反馈表索引
+CREATE INDEX IF NOT EXISTS idx_feedbacks_user_id ON feedbacks(user_id);
+CREATE INDEX IF NOT EXISTS idx_feedbacks_status ON feedbacks(status);
+
+-- 积分记录表
+CREATE TABLE IF NOT EXISTS points_records (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    points_change INT NOT NULL,
+    balance_after INT NOT NULL,
+    reason VARCHAR(255) NOT NULL,
+    related_type VARCHAR(50),
+    related_id INT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- 积分记录表索引
+CREATE INDEX IF NOT EXISTS idx_points_records_user_id ON points_records(user_id);
+CREATE INDEX IF NOT EXISTS idx_points_records_created_at ON points_records(created_at);
+
+-- 登录日志表索引
+CREATE INDEX IF NOT EXISTS idx_login_logs_username ON login_logs(username);
+CREATE INDEX IF NOT EXISTS idx_login_logs_login_time ON login_logs(login_time);

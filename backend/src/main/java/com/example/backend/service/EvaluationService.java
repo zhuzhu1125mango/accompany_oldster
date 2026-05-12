@@ -8,6 +8,8 @@ import java.util.List;
 public interface EvaluationService {
     // 创建评价
     Evaluation createEvaluation(EvaluationDTO evaluationDTO);
+    // 批量创建评价
+    List<Evaluation> createEvaluations(List<EvaluationDTO> evaluationDTOs);
     // 更新评价
     Evaluation updateEvaluation(Long id, EvaluationDTO evaluationDTO);
     // 删除评价

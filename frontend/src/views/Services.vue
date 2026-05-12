@@ -14,22 +14,25 @@ const newService = ref({
   name: '',
   description: '',
   price: '',
-  serviceTypeId: null
+  duration: 60,
+  serviceTypeId: null,
+  companionId: null,
+  status: 1
 })
 
 const isCompanion = computed(() => {
-  return userStore.userInfo?.role === 'companion'
+  return userStore.userInfo?.role === 'companion' || userStore.userInfo?.role === '陪诊员'
 })
 
 onMounted(async () => {
   await Promise.all([
-    serviceStore.fetchServices(),
-    serviceStore.fetchServiceTypes()
+    serviceStore.loadServices(),
+    serviceStore.loadServiceTypes()
   ])
 })
 
 const filteredServices = computed(() => {
-  let result = serviceStore.services
+  let result = Array.isArray(serviceStore.services) ? serviceStore.services : []
   
   if (searchQuery.value.trim()) {
     const query = searchQuery.value.toLowerCase()
@@ -63,7 +66,10 @@ const toggleCreateForm = () => {
       name: '',
       description: '',
       price: '',
-      serviceTypeId: null
+      duration: 60,
+      serviceTypeId: null,
+      companionId: null,
+      status: 1
     }
   }
 }
@@ -81,10 +87,16 @@ const createService = async () => {
     alert('请输入服务价格')
     return
   }
+  if (!newService.value.duration || newService.value.duration <= 0) {
+    alert('请输入服务时长')
+    return
+  }
   if (!newService.value.serviceTypeId) {
     alert('请选择服务类型')
     return
   }
+  
+  newService.value.companionId = userStore.userInfo?.id
   
   try {
     await serviceStore.createService(newService.value)
@@ -125,6 +137,10 @@ const createService = async () => {
         <div class="form-group">
           <label>服务价格：</label>
           <input type="number" v-model="newService.price" placeholder="请输入服务价格" />
+        </div>
+        <div class="form-group">
+          <label>服务时长（分钟）：</label>
+          <input type="number" v-model="newService.duration" placeholder="请输入服务时长" />
         </div>
         <div class="form-group">
           <label>服务描述：</label>

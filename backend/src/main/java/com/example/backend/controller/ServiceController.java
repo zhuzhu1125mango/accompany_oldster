@@ -1,6 +1,8 @@
 package com.example.backend.controller;
 
 import com.example.backend.dto.ServiceDTO;
+import com.example.backend.dto.ServiceTypeDTO;
+import com.example.backend.dto.UserBriefDTO;
 import com.example.backend.entity.ServiceEntity;
 import com.example.backend.service.ServiceService;
 import org.slf4j.Logger;
@@ -138,18 +140,48 @@ public class ServiceController {
         }
     }
 
+    @PostMapping("/batch")
+    public ResponseEntity<?> createServices(@RequestBody List<ServiceDTO> serviceDTOs) {
+        logger.info("批量创建服务: 服务数量 {}", serviceDTOs.size());
+        try {
+            List<ServiceEntity> services = serviceService.createServices(serviceDTOs);
+            List<ServiceDTO> responseDTOs = services.stream()
+                    .map(this::convertToDTO)
+                    .collect(Collectors.toList());
+            
+            return ResponseEntity.status(HttpStatus.CREATED).body(java.util.Map.of(
+                "success", true,
+                "message", "批量创建成功",
+                "createdCount", responseDTOs.size(),
+                "data", responseDTOs
+            ));
+        } catch (Exception e) {
+            logger.error("批量创建服务失败: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(java.util.Map.of(
+                "success", false,
+                "message", e.getMessage()
+            ));
+        }
+    }
+
     private ServiceDTO convertToDTO(ServiceEntity service) {
         ServiceDTO dto = new ServiceDTO();
         BeanUtils.copyProperties(service, dto);
 
-        // 设置服务类型ID
+        // 设置服务类型ID和对象
         if (service.getServiceType() != null) {
             dto.setServiceTypeId(service.getServiceType().getId());
+            ServiceTypeDTO serviceTypeDTO = new ServiceTypeDTO();
+            BeanUtils.copyProperties(service.getServiceType(), serviceTypeDTO);
+            dto.setServiceType(serviceTypeDTO);
         }
 
-        // 设置陪诊员ID
+        // 设置陪诊员ID和对象
         if (service.getCompanion() != null) {
             dto.setCompanionId(service.getCompanion().getId());
+            UserBriefDTO companionDTO = new UserBriefDTO();
+            BeanUtils.copyProperties(service.getCompanion(), companionDTO);
+            dto.setCompanion(companionDTO);
         }
 
         return dto;

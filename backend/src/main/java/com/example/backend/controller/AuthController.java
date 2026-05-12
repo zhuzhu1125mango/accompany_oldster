@@ -7,6 +7,8 @@ import com.example.backend.exception.LoginException;
 import com.example.backend.exception.UserRegistrationException;
 import com.example.backend.repository.UserRepository;
 import com.example.backend.service.AuthService;
+import com.example.backend.service.TokenBlacklistService;
+import com.example.backend.util.JwtUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +23,9 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -32,12 +36,18 @@ public class AuthController {
     private final AuthService authService;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TokenBlacklistService tokenBlacklistService;
+    private final JwtUtil jwtUtil;
 
     @Autowired
-    public AuthController(AuthService authService, UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public AuthController(AuthService authService, UserRepository userRepository,
+                          PasswordEncoder passwordEncoder, TokenBlacklistService tokenBlacklistService,
+                          JwtUtil jwtUtil) {
         this.authService = authService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.tokenBlacklistService = tokenBlacklistService;
+        this.jwtUtil = jwtUtil;
     }
 
     @PostMapping("/register")
@@ -77,7 +87,7 @@ public class AuthController {
             userMap.put("email", user.getEmail());
             userMap.put("phone", user.getPhone());
             String roleName = user.getRoles().stream().findFirst().map(r -> r.getName()).orElse("");
-            userMap.put("role", roleName);
+            userMap.put("role", mapRoleNameToChinese(roleName));
             userMap.put("points", user.getPoints());
             userMap.put("createdAt", user.getCreatedAt() != null ? user.getCreatedAt().toString() : null);
             response.put("user", userMap);
@@ -96,6 +106,38 @@ public class AuthController {
         }
     }
 
+    @GetMapping("/profile")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> getProfile() {
+        logger.info("获取用户个人信息");
+        try {
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            String username = auth.getName();
+            User user = userRepository.findByUsernameWithRoles(username)
+                    .orElseThrow(() -> new RuntimeException("用户不存在"));
+
+            String roleName = user.getRoles().stream().findFirst().map(r -> r.getName()).orElse("");
+            Map<String, Object> response = new HashMap<>();
+            response.put("id", user.getId());
+            response.put("username", user.getUsername());
+            response.put("name", user.getName());
+            response.put("email", user.getEmail());
+            response.put("phone", user.getPhone());
+            response.put("address", user.getAddress());
+            response.put("age", user.getAge());
+            response.put("gender", user.getGender());
+            response.put("role", mapRoleNameToChinese(roleName));
+            response.put("points", user.getPoints());
+            response.put("createdAt", user.getCreatedAt());
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("获取个人信息失败: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "获取个人信息失败: " + e.getMessage()));
+        }
+    }
+
     @PutMapping("/profile")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> updateProfile(@RequestBody Map<String, String> profileData) {
@@ -103,7 +145,7 @@ public class AuthController {
         try {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             String username = auth.getName();
-            User user = userRepository.findByUsername(username)
+            User user = userRepository.findByUsernameWithRoles(username)
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
             
             if (profileData.containsKey("username")) {
@@ -124,7 +166,7 @@ public class AuthController {
             response.put("username", user.getUsername());
             response.put("email", user.getEmail());
             response.put("phone", user.getPhone());
-            response.put("role", roleName);
+            response.put("role", mapRoleNameToChinese(roleName));
             response.put("points", user.getPoints());
             response.put("createdAt", user.getCreatedAt());
 
@@ -144,7 +186,7 @@ public class AuthController {
         try {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             String username = auth.getName();
-            User user = userRepository.findByUsername(username)
+            User user = userRepository.findByUsernameWithRoles(username)
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
             
             String oldPassword = passwordData.get("oldPassword");
@@ -168,5 +210,68 @@ public class AuthController {
             error.put("error", "修改密码失败: " + e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
         }
+    }
+
+    @GetMapping("/companions")
+    public ResponseEntity<?> getCompanions() {
+        logger.info("获取陪诊员列表");
+        try {
+            List<User> companions = userRepository.findAllCompanions();
+            List<Map<String, Object>> companionList = companions.stream()
+                    .map(user -> {
+                        Map<String, Object> map = new HashMap<>();
+                        map.put("id", user.getId());
+                        map.put("username", user.getUsername());
+                        map.put("name", user.getName());
+                        map.put("phone", user.getPhone());
+                        map.put("email", user.getEmail());
+                        return map;
+                    })
+                    .collect(Collectors.toList());
+            return ResponseEntity.ok(companionList);
+        } catch (Exception e) {
+            logger.error("获取陪诊员列表失败: {}", e.getMessage());
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "获取陪诊员列表失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+        }
+    }
+
+    /**
+     * 【安全修复】用户登出接口，将当前 token 加入黑名单。
+     * 配合 TokenController 的黑名单检查，登出后旧 token 无法刷新。
+     */
+    @PostMapping("/logout")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> logout(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+        logger.info("用户登出");
+        try {
+            if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
+                String token = authorizationHeader.replace("Bearer ", "");
+                // 获取 token 过期时间并加入黑名单
+                try {
+                    long expiration = jwtUtil.extractClaims(token).getExpiration().getTime() / 1000;
+                    tokenBlacklistService.blacklistToken(token, expiration);
+                } catch (Exception ex) {
+                    logger.warn("登出时处理 token 失败: {}", ex.getMessage());
+                }
+            }
+            // 清除 SecurityContext
+            SecurityContextHolder.clearContext();
+            return ResponseEntity.ok(Map.of("message", "登出成功"));
+        } catch (Exception e) {
+            logger.error("登出失败: {}", e.getMessage());
+            return ResponseEntity.ok(Map.of("message", "登出成功"));
+        }
+    }
+
+    private String mapRoleNameToChinese(String roleName) {
+        return switch (roleName) {
+            case "system_admin" -> "系统管理员";
+            case "community_admin" -> "社区管理员";
+            case "elderly_user" -> "老人用户";
+            case "companion" -> "陪诊员";
+            default -> roleName;
+        };
     }
 }

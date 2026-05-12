@@ -1,49 +1,79 @@
-<script setup>import { ref, watch } from 'vue';
+<script setup>
+import { ref, watch, computed } from 'vue'
+
 const props = defineProps({
- message: {
- type: String,
- default: ''
- },
- type: {
- type: String,
- default: 'info',
- validator: (value) => ['success', 'error', 'warning', 'info'].includes(value)
- },
- duration: {
- type: Number,
- default: 3000
- },
- visible: {
- type: Boolean,
- default: false
- }
-});
-const emit = defineEmits(['close']);
-const isVisible = ref(false);
+  message: {
+    type: String,
+    default: ''
+  },
+  type: {
+    type: String,
+    default: 'info',
+    validator: (value) => ['success', 'error', 'warning', 'info'].includes(value)
+  },
+  duration: {
+    type: Number,
+    default: 3000
+  },
+  visible: {
+    type: Boolean,
+    default: false
+  },
+  code: {
+    type: Number,
+    default: null
+  },
+  details: {
+    type: Array,
+    default: () => []
+  },
+  requestId: {
+    type: String,
+    default: null
+  },
+  showDetails: {
+    type: Boolean,
+    default: false
+  }
+})
+
+const emit = defineEmits(['close'])
+
+const isVisible = ref(false)
+const showMore = ref(false)
+
 watch(() => props.visible, (newVal) => {
- isVisible.value = newVal;
- if (newVal && props.duration > 0) {
- setTimeout(() => {
- close();
- }, props.duration);
- }
-});
+  isVisible.value = newVal
+  showMore.value = false
+  if (newVal && props.duration > 0) {
+    setTimeout(() => {
+      close()
+    }, props.duration)
+  }
+})
+
 const close = () => {
- isVisible.value = false;
- emit('close');
-};
+  isVisible.value = false
+  emit('close')
+}
+
 const getIcon = () => {
- switch (props.type) {
- case 'success': return '✓';
- case 'error': return '✕';
- case 'warning': return '⚠';
- case 'info': return 'ℹ';
- default: return 'ℹ';
- }
-};
+  switch (props.type) {
+    case 'success': return '✓'
+    case 'error': return '✕'
+    case 'warning': return '⚠'
+    case 'info': return 'ℹ'
+    default: return 'ℹ'
+  }
+}
+
 const getTypeClass = () => {
- return `toast-${props.type}`;
-};
+  return `toast-${props.type}`
+}
+
+const hasDetails = computed(() => {
+  return props.details && props.details.length > 0
+})
 </script>
 
 <template>
@@ -55,7 +85,31 @@ const getTypeClass = () => {
             {{ getIcon() }}
           </div>
           <div class="toast-content">
-            {{ message }}
+            <div class="toast-message">
+              {{ message }}
+            </div>
+            <div v-if="code" class="toast-code">
+              错误码: {{ code }}
+            </div>
+            <div v-if="hasDetails && showMore" class="toast-details">
+              <div class="details-header">详细信息:</div>
+              <ul class="details-list">
+                <li v-for="(detail, index) in details" :key="index">
+                  <span class="detail-field">{{ detail.field }}:</span>
+                  <span class="detail-message">{{ detail.message }}</span>
+                </li>
+              </ul>
+            </div>
+            <div v-if="requestId" class="toast-request-id">
+              请求ID: {{ requestId }}
+            </div>
+            <button 
+              v-if="hasDetails && !showMore" 
+              class="show-details-btn"
+              @click="showMore = true"
+            >
+              查看详情
+            </button>
           </div>
           <button class="toast-close" @click="close">×</button>
         </div>
@@ -85,41 +139,41 @@ const getTypeClass = () => {
 
 .toast {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
-  padding: 12px 20px;
-  border-radius: 8px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  min-width: 300px;
-  max-width: 450px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+  min-width: 320px;
+  max-width: 500px;
   position: relative;
 }
 
 .toast-success {
-  background-color: rgba(40, 167, 69, 0.95);
+  background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
   color: white;
 }
 
 .toast-error {
-  background-color: rgba(220, 53, 69, 0.95);
+  background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%);
   color: white;
 }
 
 .toast-warning {
-  background-color: rgba(255, 193, 7, 0.95);
-  color: #333;
+  background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%);
+  color: #212529;
 }
 
 .toast-info {
-  background-color: rgba(102, 126, 234, 0.95);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
 }
 
 .toast-icon {
-  font-size: 20px;
+  font-size: 24px;
   font-weight: bold;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -131,23 +185,89 @@ const getTypeClass = () => {
 .toast-content {
   flex: 1;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.6;
+}
+
+.toast-message {
+  font-weight: 500;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.toast-code {
+  font-size: 12px;
+  opacity: 0.85;
+  margin-bottom: 4px;
+}
+
+.toast-request-id {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-top: 8px;
+  font-family: monospace;
+}
+
+.toast-details {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.details-header {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.details-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+}
+
+.details-list li {
+  margin-bottom: 2px;
+}
+
+.detail-field {
+  font-weight: 600;
+}
+
+.detail-message {
+  margin-left: 4px;
+}
+
+.show-details-btn {
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  color: inherit;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: background 0.2s;
+}
+
+.show-details-btn:hover {
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .toast-close {
   background: none;
   border: none;
-  font-size: 20px;
+  font-size: 24px;
   cursor: pointer;
   color: inherit;
-  opacity: 0.8;
+  opacity: 0.7;
   transition: opacity 0.2s;
   padding: 0;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .toast-close:hover {
@@ -156,17 +276,17 @@ const getTypeClass = () => {
 
 .toast-enter-active,
 .toast-leave-active {
-  transition: all 0.3s ease;
+  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .toast-enter-from {
   opacity: 0;
-  transform: translateY(-20px);
+  transform: translateY(-30px) scale(0.95);
 }
 
 .toast-leave-to {
   opacity: 0;
-  transform: translateY(-20px);
+  transform: translateY(-30px) scale(0.95);
 }
 
 @media (max-width: 768px) {
@@ -174,6 +294,17 @@ const getTypeClass = () => {
     min-width: auto;
     max-width: calc(100% - 32px);
     margin: 0 16px;
+    padding: 14px 16px;
+  }
+  
+  .toast-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+  }
+  
+  .toast-message {
+    font-size: 14px;
   }
 }
 </style>

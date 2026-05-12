@@ -131,4 +131,26 @@ public class EvaluationServiceImpl implements EvaluationService {
         logger.info("获取评分高于{}的评价", rating);
         return evaluationRepository.findByRatingBetween(rating + 1, 5);
     }
+
+    @Override
+    public List<Evaluation> createEvaluations(List<EvaluationDTO> evaluationDTOs) {
+        logger.info("批量创建评价: 评价数量 {}", evaluationDTOs.size());
+        if (evaluationDTOs.isEmpty()) {
+            throw new RuntimeException("评价列表不能为空");
+        }
+        if (evaluationDTOs.size() > 100) {
+            throw new RuntimeException("单次批量创建评价数量不能超过100条");
+        }
+        
+        try {
+            List<Evaluation> evaluations = evaluationDTOs.stream()
+                    .map(this::createEvaluation)
+                    .toList();
+            logger.info("批量创建评价成功，共创建 {} 条评价", evaluations.size());
+            return evaluations;
+        } catch (Exception e) {
+            logger.error("批量创建评价失败: {}", e.getMessage());
+            throw new RuntimeException("批量创建评价失败: " + e.getMessage());
+        }
+    }
 }

@@ -32,11 +32,24 @@ public class Order {
     private User companion; // 陪诊员
 
     @ManyToOne
+    @JoinColumn(name = "hospital_id", nullable = true)
+    private Hospital hospital; // 就诊医院
+
+    @ManyToOne
     @JoinColumn(name = "order_status_id", nullable = false)
     private OrderStatus orderStatus;
 
     @Column(name = "amount", nullable = false)
     private Double amount; // 订单金额
+
+    @Column(name = "patient_name", nullable = false)
+    private String patientName; // 就诊人姓名
+
+    @Column(name = "patient_phone", nullable = false)
+    private String patientPhone; // 就诊人电话
+
+    @Column(name = "patient_id_card")
+    private String patientIdCard; // 就诊人身份证号
 
     @Column(name = "appointment_time", nullable = false)
     private LocalDateTime appointmentTime; // 预约时间
@@ -64,6 +77,10 @@ public class Order {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+     @Version
+    @Column(name = "version")
+    private Long version;
 
     @OneToOne(mappedBy = "order")
     private Evaluation evaluation;

@@ -11,10 +11,14 @@ public class OrderDTO {
     private Long userId;
     private Long serviceId;
     private Long companionId;
+    private Long hospitalId;
     private Long orderStatusId;
     private Integer status;
     private Double amount;
     private Double totalAmount;
+    private String patientName;
+    private String patientPhone;
+    private String patientIdCard;
     private LocalDateTime appointmentTime;
     private LocalDateTime actualServiceTime;
     private LocalDateTime paymentTime;
@@ -25,6 +29,7 @@ public class OrderDTO {
     private UserBriefDTO user;
     private ServiceDTO service;
     private UserBriefDTO companion;
+    private HospitalDTO hospital;
     private String orderStatusName;
     private EvaluationDTO evaluation;
 }

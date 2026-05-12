@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/health-records")
-@PreAuthorize("hasAnyRole('ELDERLY', 'COMPANION', 'ADMIN', 'SYSTEM_ADMIN')")
+@PreAuthorize("hasAnyRole('elderly_user', 'companion', 'community_admin', 'system_admin')")
 public class HealthRecordController {
 
     private static final Logger logger = LoggerFactory.getLogger(HealthRecordController.class);

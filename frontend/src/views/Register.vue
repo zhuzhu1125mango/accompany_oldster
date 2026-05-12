@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../store/user'
 
@@ -16,78 +16,76 @@ const phone = ref('')
 // 角色相关
 const selectedRole = ref('')
 const roles = [
-  { value: '老人用户', label: '老人用户' },
-  { value: '陪诊员', label: '陪诊员' },
-  { value: '社区管理员', label: '社区管理员' }
+  { value: 'elderly_user', label: '老人用户' },
+  { value: 'companion', label: '陪诊员' },
+  { value: 'community_admin', label: '社区管理员' }
 ]
 
-// 角色特有的字段
-const elderlyFields = {
-  age: ref(''),
-  gender: ref(''),
-  emergencyContact: ref(''),
-  emergencyPhone: ref('')
-}
+const elderlyFields = reactive({
+  age: '',
+  gender: '',
+  emergencyContact: '',
+  emergencyPhone: ''
+})
 
-const companionFields = {
-  realName: ref(''),
-  idCard: ref(''),
-  experience: ref(''),
-  specialties: ref('')
-}
+const companionFields = reactive({
+  realName: '',
+  idCard: '',
+  experience: '',
+  specialties: ''
+})
 
-const adminFields = {
-  department: ref(''),
-  position: ref('')
-}
+const adminFields = reactive({
+  department: '',
+  position: ''
+})
 const error = ref('')
 const loading = ref(false)
 
 const handleRegister = async () => {
-  // 表单验证
+  error.value = ''
+
   if (!username.value || !password.value || !confirmPassword.value || !email.value || !phone.value) {
     error.value = '请填写所有必填字段'
     return
   }
-  
+
   if (!selectedRole.value) {
     error.value = '请选择角色'
     return
   }
-  
+
   if (password.value !== confirmPassword.value) {
     error.value = '两次输入的密码不一致'
     return
   }
-  
-  if (password.value.length < 6) {
-    error.value = '密码长度至少为6位'
+
+  if (password.value.length < 8) {
+    error.value = '密码长度至少为8位'
     return
   }
-  
-  // 验证角色特有字段
-  if (selectedRole.value === '老人用户') {
-    if (!elderlyFields.age.value || !elderlyFields.gender.value || !elderlyFields.emergencyContact.value || !elderlyFields.emergencyPhone.value) {
+
+  if (selectedRole.value === 'elderly_user') {
+    if (!elderlyFields.age || !elderlyFields.gender || !elderlyFields.emergencyContact || !elderlyFields.emergencyPhone) {
       error.value = '请填写老人用户的所有必填字段'
       return
     }
-  } else if (selectedRole.value === '陪诊员') {
-    if (!companionFields.realName.value || !companionFields.idCard.value || !companionFields.experience.value) {
+  } else if (selectedRole.value === 'companion') {
+    if (!companionFields.realName || !companionFields.idCard || !companionFields.experience) {
       error.value = '请填写陪诊员的所有必填字段'
       return
     }
-  } else if (selectedRole.value === '社区管理员') {
-    if (!adminFields.department.value || !adminFields.position.value) {
+  } else if (selectedRole.value === 'community_admin') {
+    if (!adminFields.department || !adminFields.position) {
       error.value = '请填写社区管理员的所有必填字段'
       return
     }
   }
-  
+
   loading.value = true
-  error.value = ''
-  
+
   try {
-    // 构建注册数据
+    // 只发送后端 UserRegisterDTO 中定义的字段
     const registerData = {
       username: username.value,
       password: password.value,
@@ -96,34 +94,48 @@ const handleRegister = async () => {
       name: username.value,
       roleName: selectedRole.value
     }
-    
-    // 添加角色特有字段
-    if (selectedRole.value === '老人用户') {
+
+    if (selectedRole.value === 'elderly_user') {
       Object.assign(registerData, {
-        age: elderlyFields.age.value,
-        gender: elderlyFields.gender.value,
-        emergencyContact: elderlyFields.emergencyContact.value,
-        emergencyPhone: elderlyFields.emergencyPhone.value
+        age: parseInt(elderlyFields.age) || 0,
+        gender: elderlyFields.gender
       })
-    } else if (selectedRole.value === '陪诊员') {
+    } else if (selectedRole.value === 'companion') {
       Object.assign(registerData, {
-        realName: companionFields.realName.value,
-        idCard: companionFields.idCard.value,
-        experience: companionFields.experience.value,
-        specialties: companionFields.specialties.value
-      })
-    } else if (selectedRole.value === '社区管理员') {
-      Object.assign(registerData, {
-        department: adminFields.department.value,
-        position: adminFields.position.value
+        name: companionFields.realName,
+        idCard: companionFields.idCard
       })
     }
-    
+
+    console.log('发送的注册数据:', registerData)
     await userStore.register(registerData)
-    // 注册成功后跳转到登录页
     router.push('/login')
   } catch (err) {
-    error.value = userStore.error || '注册失败，请稍后重试'
+    // 打印完整的错误信息到控制台
+    console.error('=== 注册错误详情 ===')
+    console.error('完整错误对象:', err)
+    console.error('响应状态:', err.response?.status)
+    console.error('响应数据:', err.response?.data)
+    console.error('响应头:', err.response?.headers)
+    console.error('====================')
+
+    // 显示详细的错误信息
+    if (err.response?.data) {
+      console.log('解析错误详情:', err.response.data)
+      
+      if (err.response.data.details?.length > 0) {
+        // 优先显示字段验证错误
+        error.value = err.response.data.details.map(d => `${d.field}: ${d.message}`).join('; ')
+      } else if (err.response.data.message) {
+        error.value = err.response.data.message
+      } else if (err.response.data.error) {
+        error.value = err.response.data.error
+      } else {
+        error.value = JSON.stringify(err.response.data)
+      }
+    } else {
+      error.value = userStore.error || '注册失败，请稍后重试'
+    }
   } finally {
     loading.value = false
   }
@@ -153,11 +165,11 @@ const goToLogin = () => {
           </div>
           <div class="form-group">
             <label for="password">密码</label>
-            <input 
-              type="password" 
-              id="password" 
-              v-model="password" 
-              placeholder="请输入密码（至少6位）"
+            <input
+              type="password"
+              id="password"
+              v-model="password"
+              placeholder="请输入密码（至少8位）"
               required
             >
           </div>
@@ -213,14 +225,14 @@ const goToLogin = () => {
           </div>
           
           <!-- 老人用户特有字段 -->
-          <div v-if="selectedRole === '老人用户'" class="role-specific-fields">
+          <div v-if="selectedRole === 'elderly_user'" class="role-specific-fields">
             <h3 class="section-subtitle">老人用户信息</h3>
             <div class="form-group">
               <label for="age">年龄</label>
-              <input 
-                type="number" 
-                id="age" 
-                v-model="elderlyFields.age" 
+              <input
+                type="number"
+                id="age"
+                v-model="elderlyFields.age"
                 placeholder="请输入年龄"
                 required
               >
@@ -235,89 +247,89 @@ const goToLogin = () => {
             </div>
             <div class="form-group">
               <label for="emergencyContact">紧急联系人</label>
-              <input 
-                type="text" 
-                id="emergencyContact" 
-                v-model="elderlyFields.emergencyContact" 
+              <input
+                type="text"
+                id="emergencyContact"
+                v-model="elderlyFields.emergencyContact"
                 placeholder="请输入紧急联系人"
                 required
               >
             </div>
             <div class="form-group">
               <label for="emergencyPhone">紧急联系电话</label>
-              <input 
-                type="tel" 
-                id="emergencyPhone" 
-                v-model="elderlyFields.emergencyPhone" 
+              <input
+                type="tel"
+                id="emergencyPhone"
+                v-model="elderlyFields.emergencyPhone"
                 placeholder="请输入紧急联系电话"
                 required
               >
             </div>
           </div>
-          
+
           <!-- 陪诊员特有字段 -->
-          <div v-if="selectedRole === '陪诊员'" class="role-specific-fields">
+          <div v-if="selectedRole === 'companion'" class="role-specific-fields">
             <h3 class="section-subtitle">陪诊员信息</h3>
             <div class="form-group">
               <label for="realName">真实姓名</label>
-              <input 
-                type="text" 
-                id="realName" 
-                v-model="companionFields.realName" 
+              <input
+                type="text"
+                id="realName"
+                v-model="companionFields.realName"
                 placeholder="请输入真实姓名"
                 required
               >
             </div>
             <div class="form-group">
               <label for="idCard">身份证号</label>
-              <input 
-                type="text" 
-                id="idCard" 
-                v-model="companionFields.idCard" 
+              <input
+                type="text"
+                id="idCard"
+                v-model="companionFields.idCard"
                 placeholder="请输入身份证号"
                 required
               >
             </div>
             <div class="form-group">
               <label for="experience">工作经验</label>
-              <input 
-                type="text" 
-                id="experience" 
-                v-model="companionFields.experience" 
+              <input
+                type="text"
+                id="experience"
+                v-model="companionFields.experience"
                 placeholder="请输入工作经验（如：3年）"
                 required
               >
             </div>
             <div class="form-group">
               <label for="specialties">专长领域</label>
-              <input 
-                type="text" 
-                id="specialties" 
-                v-model="companionFields.specialties" 
+              <input
+                type="text"
+                id="specialties"
+                v-model="companionFields.specialties"
                 placeholder="请输入专长领域（如：内科、外科等）"
               >
             </div>
           </div>
-          
+
           <!-- 社区管理员特有字段 -->
-          <div v-if="selectedRole === '社区管理员'" class="role-specific-fields">
+          <div v-if="selectedRole === 'community_admin'" class="role-specific-fields">
             <h3 class="section-subtitle">社区管理员信息</h3>
             <div class="form-group">
               <label for="department">部门</label>
-              <input 
-                type="text" 
-                id="department" 
-                v-model="adminFields.department" 
+              <input
+                type="text"
+                id="department"
+                v-model="adminFields.department"
                 placeholder="请输入部门"
                 required
               >
             </div>
             <div class="form-group">
               <label for="position">职位</label>
-              <input 
-                type="text" 
-                id="position" 
-                v-model="adminFields.position" 
+              <input
+                type="text"
+                id="position"
+                v-model="adminFields.position"
                 placeholder="请输入职位"
                 required
               >

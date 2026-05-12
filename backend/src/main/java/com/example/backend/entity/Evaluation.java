@@ -24,6 +24,9 @@ public class Evaluation {
     @JoinColumn(name = "user_id", nullable = false)
     private User user; // 评价用户
 
+    @Column(name = "provider_id", nullable = false)
+    private Long providerId; // 陪诊员ID
+
     @Column(name = "rating", nullable = false) // 评分（1-5星）
     private Integer rating;
 

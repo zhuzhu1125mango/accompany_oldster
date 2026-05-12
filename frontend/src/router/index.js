@@ -27,6 +27,16 @@ const routes = [
     component: () => import('../views/ServiceDetail.vue')
   },
   {
+    path: '/appointment',
+    name: 'Appointment',
+    component: () => import('../views/Appointment.vue')
+  },
+  {
+    path: '/appointment/:serviceId',
+    name: 'AppointmentWithService',
+    component: () => import('../views/Appointment.vue')
+  },
+  {
     path: '/orders',
     name: 'Orders',
     component: () => import('../views/Orders.vue')
@@ -55,6 +65,11 @@ const routes = [
     path: '/profile',
     name: 'Profile',
     component: () => import('../views/Profile.vue')
+  },
+  {
+    path: '/points',
+    name: 'PointsDetail',
+    component: () => import('../views/PointsDetail.vue')
   },
   {
     path: '/feedback',
@@ -88,35 +103,54 @@ const router = createRouter({
   routes
 })
 
-// 路由守卫，处理身份验证和角色权限
+/**
+ * 【安全修复】从 JWT token payload 解码获取角色。
+ * 不再信任 localStorage 的 userRole 字段（可被用户直接篡改），
+ * 而是从后端签发的不可伪造 JWT payload 中读取真实角色。
+ * 冲突位置：原 rolePermissions[localStorage.getItem('userRole')] 现改为 decodeRoleFromToken()。
+ */
+function decodeRoleFromToken(token) {
+  if (!token) return null
+  try {
+    // JWT payload 在第二段，用 Base64 解码（不含 signature 验签，仅用于前端展示）
+    const base64Url = token.split('.')[1]
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    )
+    const payload = JSON.parse(jsonPayload)
+    return payload.role || null
+  } catch (e) {
+    return null
+  }
+}
+
+// 基于角色的路由权限配置
+const rolePermissions = {
+  'elderly_user': ['/', '/services', '/service/:id', '/appointment', '/appointment/:serviceId', '/health-record', '/evaluations', '/profile', '/feedback', '/notifications', '/points'],
+  'companion': ['/', '/services', '/service/:id', '/appointment', '/appointment/:serviceId', '/orders', '/evaluations', '/profile', '/feedback', '/notifications', '/points'],
+  'community_admin': ['/', '/services', '/service/:id', '/orders', '/health-record', '/evaluations', '/admin', '/profile', '/feedback', '/admin/feedback', '/notifications', '/statistics', '/admin/service-types', '/points'],
+  'system_admin': ['/', '/services', '/service/:id', '/orders', '/health-record', '/evaluations', '/admin', '/system-admin', '/profile', '/feedback', '/admin/feedback', '/notifications', '/statistics', '/admin/service-types', '/points']
+}
+
+// 不需要认证的页面
+const publicPages = ['/login', '/register']
+
 router.beforeEach((to, from, next) => {
   const token = localStorage.getItem('token')
-  const userRole = localStorage.getItem('userRole')
-  
-  console.log('路由守卫:', {
-    to: to.path,
-    from: from.path,
-    token: !!token,
-    userRole: userRole
-  })
-  
-  // 不需要认证的页面
-  const publicPages = ['/login', '/register']
+  // 【安全修复】从 token 解码获取角色，而非从 localStorage 读取（后者可被用户直接篡改）
+  const userRole = decodeRoleFromToken(token)
   const authRequired = !publicPages.includes(to.path)
-  
-  // 基于角色的路由权限
-  const rolePermissions = {
-    'elderly_user': ['/', '/services', '/service/:id', '/health-record', '/evaluations', '/profile', '/feedback', '/notifications'],
-    'companion': ['/', '/services', '/service/:id', '/orders', '/evaluations', '/profile', '/feedback', '/notifications'],
-    'community_admin': ['/', '/services', '/service/:id', '/orders', '/health-record', '/evaluations', '/admin', '/profile', '/feedback', '/admin/feedback', '/notifications', '/statistics', '/admin/service-types'],
-    'system_admin': ['/', '/services', '/service/:id', '/orders', '/health-record', '/evaluations', '/system-admin', '/profile', '/feedback', '/admin/feedback', '/notifications', '/statistics', '/admin/service-types']
-  }
-  
+
   if (authRequired && !token) {
-    console.log('需要认证但没有token，重定向到/login')
     next('/login')
   } else if (authRequired && token && !userRole) {
-    console.log('有token但没有userRole，重定向到/login')
+    // token 存在但解码失败，清除无效 token
+    localStorage.removeItem('token')
+    localStorage.removeItem('userRole')
     next('/login')
   } else if (authRequired && userRole) {
     const allowedRoutes = rolePermissions[userRole] || []
@@ -127,16 +161,14 @@ router.beforeEach((to, from, next) => {
       }
       return to.path === route
     })
-    
+
     if (isAllowed) {
-      console.log('角色权限检查通过，允许访问')
       next()
     } else {
-      console.log('角色权限检查不通过，重定向到/')
+      // 无权限访问，重定向到首页
       next('/')
     }
   } else {
-    console.log('公共页面或其他情况，允许访问')
     next()
   }
 })

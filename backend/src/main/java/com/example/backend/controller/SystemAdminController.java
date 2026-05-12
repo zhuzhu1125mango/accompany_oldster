@@ -10,12 +10,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/system-admin")
-@PreAuthorize("hasRole('system_admin')")
+@PreAuthorize("hasAnyRole('system_admin', 'community_admin')")
 public class SystemAdminController {
 
     private static final Logger logger = LoggerFactory.getLogger(SystemAdminController.class);
@@ -24,16 +26,19 @@ public class SystemAdminController {
     private final RoleRepository roleRepository;
     private final ServiceTypeRepository serviceTypeRepository;
     private final ServiceRepository serviceRepository;
+    private final UserRepository userRepository;
 
     @Autowired
     public SystemAdminController(SystemAdminService systemAdminService,
                                   RoleRepository roleRepository,
                                   ServiceTypeRepository serviceTypeRepository,
-                                  ServiceRepository serviceRepository) {
+                                  ServiceRepository serviceRepository,
+                                  UserRepository userRepository) {
         this.systemAdminService = systemAdminService;
         this.roleRepository = roleRepository;
         this.serviceTypeRepository = serviceTypeRepository;
         this.serviceRepository = serviceRepository;
+        this.userRepository = userRepository;
     }
 
     @GetMapping("/dashboard/stats")
@@ -141,23 +146,161 @@ public class SystemAdminController {
     }
 
     @GetMapping("/services")
-    public ResponseEntity<List<ServiceEntity>> getAllServices() {
+    public ResponseEntity<List<Map<String, Object>>> getAllServices() {
         logger.info("获取所有服务");
-        return ResponseEntity.ok(serviceRepository.findAll());
+        List<ServiceEntity> services = serviceRepository.findAllWithDetails();
+        return ResponseEntity.ok(services.stream().map(this::convertServiceToMap).collect(Collectors.toList()));
     }
 
     @PostMapping("/services")
-    public ResponseEntity<ServiceEntity> createService(@RequestBody ServiceEntity service) {
-        logger.info("创建服务: {}", service.getName());
-        ServiceEntity created = systemAdminService.createService(service);
-        return ResponseEntity.ok(created);
+    public ResponseEntity<?> createService(@RequestBody Map<String, Object> serviceData) {
+        logger.info("创建服务: {}", serviceData.get("name"));
+        try {
+            ServiceEntity service = new ServiceEntity();
+            service.setName((String) serviceData.get("name"));
+            service.setDescription((String) serviceData.get("description"));
+            
+            Object priceObj = serviceData.get("price");
+            if (priceObj != null) {
+                if (priceObj instanceof Number) {
+                    service.setPrice(((Number) priceObj).doubleValue());
+                } else {
+                    service.setPrice(Double.parseDouble(priceObj.toString()));
+                }
+            }
+            
+            Object durationObj = serviceData.get("duration");
+            if (durationObj != null) {
+                if (durationObj instanceof Number) {
+                    service.setDuration(((Number) durationObj).intValue());
+                } else {
+                    service.setDuration(Integer.parseInt(durationObj.toString()));
+                }
+            } else {
+                service.setDuration(60);
+            }
+            
+            Object statusObj = serviceData.get("status");
+            if (statusObj != null) {
+                if (statusObj instanceof Number) {
+                    service.setStatus(((Number) statusObj).intValue());
+                } else {
+                    service.setStatus(Integer.parseInt(statusObj.toString()));
+                }
+            } else {
+                service.setStatus(1);
+            }
+            
+            Object serviceTypeIdObj = serviceData.get("serviceTypeId");
+            if (serviceTypeIdObj != null) {
+                Long serviceTypeId = serviceTypeIdObj instanceof Number ? ((Number) serviceTypeIdObj).longValue() : Long.parseLong(serviceTypeIdObj.toString());
+                ServiceType serviceType = serviceTypeRepository.findById(serviceTypeId)
+                        .orElseThrow(() -> new RuntimeException("服务类型不存在"));
+                service.setServiceType(serviceType);
+            }
+            
+            Object companionIdObj = serviceData.get("companionId");
+            if (companionIdObj != null) {
+                Long companionId = companionIdObj instanceof Number ? ((Number) companionIdObj).longValue() : Long.parseLong(companionIdObj.toString());
+                User companion = userRepository.findById(companionId)
+                        .orElseThrow(() -> new RuntimeException("陪诊员不存在"));
+                service.setCompanion(companion);
+            }
+            
+            ServiceEntity created = systemAdminService.createService(service);
+            return ResponseEntity.ok(convertServiceToMap(created));
+        } catch (Exception e) {
+            logger.error("创建服务失败", e);
+            return ResponseEntity.badRequest().body(Map.of("error", "创建服务失败: " + e.getMessage()));
+        }
     }
 
     @PutMapping("/services/{id}")
-    public ResponseEntity<ServiceEntity> updateService(@PathVariable Long id, @RequestBody ServiceEntity serviceData) {
+    public ResponseEntity<?> updateService(@PathVariable Long id, @RequestBody Map<String, Object> serviceData) {
         logger.info("更新服务: {}", id);
-        ServiceEntity updated = systemAdminService.updateService(id, serviceData);
-        return ResponseEntity.ok(updated);
+        try {
+            ServiceEntity service = serviceRepository.findByIdWithDetails(id)
+                    .orElseThrow(() -> new RuntimeException("服务不存在"));
+            
+            if (serviceData.containsKey("name")) {
+                service.setName((String) serviceData.get("name"));
+            }
+            if (serviceData.containsKey("description")) {
+                service.setDescription((String) serviceData.get("description"));
+            }
+            if (serviceData.containsKey("price")) {
+                Object priceObj = serviceData.get("price");
+                if (priceObj instanceof Number) {
+                    service.setPrice(((Number) priceObj).doubleValue());
+                } else {
+                    service.setPrice(Double.parseDouble(priceObj.toString()));
+                }
+            }
+            if (serviceData.containsKey("duration")) {
+                Object durationObj = serviceData.get("duration");
+                if (durationObj instanceof Number) {
+                    service.setDuration(((Number) durationObj).intValue());
+                } else {
+                    service.setDuration(Integer.parseInt(durationObj.toString()));
+                }
+            }
+            if (serviceData.containsKey("status")) {
+                Object statusObj = serviceData.get("status");
+                if (statusObj instanceof Number) {
+                    service.setStatus(((Number) statusObj).intValue());
+                } else {
+                    service.setStatus(Integer.parseInt(statusObj.toString()));
+                }
+            }
+            if (serviceData.containsKey("serviceTypeId")) {
+                Object serviceTypeIdObj = serviceData.get("serviceTypeId");
+                Long serviceTypeId = serviceTypeIdObj instanceof Number ? ((Number) serviceTypeIdObj).longValue() : Long.parseLong(serviceTypeIdObj.toString());
+                ServiceType serviceType = serviceTypeRepository.findById(serviceTypeId)
+                        .orElseThrow(() -> new RuntimeException("服务类型不存在"));
+                service.setServiceType(serviceType);
+            }
+            if (serviceData.containsKey("companionId")) {
+                Object companionIdObj = serviceData.get("companionId");
+                Long companionId = companionIdObj instanceof Number ? ((Number) companionIdObj).longValue() : Long.parseLong(companionIdObj.toString());
+                User companion = userRepository.findById(companionId)
+                        .orElseThrow(() -> new RuntimeException("陪诊员不存在"));
+                service.setCompanion(companion);
+            }
+            
+            ServiceEntity updated = serviceRepository.save(service);
+            return ResponseEntity.ok(convertServiceToMap(updated));
+        } catch (Exception e) {
+            logger.error("更新服务失败", e);
+            return ResponseEntity.badRequest().body(Map.of("error", "更新服务失败: " + e.getMessage()));
+        }
+    }
+
+    private Map<String, Object> convertServiceToMap(ServiceEntity service) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", service.getId());
+        map.put("name", service.getName());
+        map.put("description", service.getDescription());
+        map.put("price", service.getPrice());
+        map.put("duration", service.getDuration());
+        map.put("status", service.getStatus());
+        if (service.getServiceType() != null) {
+            Map<String, Object> typeMap = new HashMap<>();
+            typeMap.put("id", service.getServiceType().getId());
+            typeMap.put("name", service.getServiceType().getName());
+            typeMap.put("description", service.getServiceType().getDescription());
+            map.put("serviceType", typeMap);
+            map.put("serviceTypeId", service.getServiceType().getId());
+        }
+        if (service.getCompanion() != null) {
+            Map<String, Object> companionMap = new HashMap<>();
+            companionMap.put("id", service.getCompanion().getId());
+            companionMap.put("username", service.getCompanion().getUsername());
+            companionMap.put("name", service.getCompanion().getName());
+            companionMap.put("phone", service.getCompanion().getPhone());
+            map.put("companion", companionMap);
+            map.put("companionId", service.getCompanion().getId());
+        }
+        return map;
     }
 
     @DeleteMapping("/services/{id}")

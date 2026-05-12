@@ -122,9 +122,10 @@ const filteredFeedbacks = computed(() => {
 const fetchFeedbacks = async () => {
   try {
     const response = await api.get('/feedbacks')
-    feedbacks.value = response.data
+    feedbacks.value = Array.isArray(response.data) ? response.data : []
   } catch (error) {
     messageStore.error('获取反馈列表失败')
+    feedbacks.value = []
   }
 }
 

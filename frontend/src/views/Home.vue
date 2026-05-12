@@ -11,7 +11,7 @@ const serviceStore = useServiceStore()
 const featuredServices = ref([])
 
 onMounted(async () => {
-  await serviceStore.fetchServices()
+  await serviceStore.loadServices()
   featuredServices.value = serviceStore.services.slice(0, 6)
 })
 
@@ -25,6 +25,23 @@ const goToServices = () => {
 
 const goToServiceDetail = (serviceId) => {
   router.push(`/service/${serviceId}`)
+}
+
+// 服务特色模块跳转函数
+const goToProfessionalService = () => {
+  router.push('/services')
+}
+
+const goToHealthRecord = () => {
+  router.push('/health-record')
+}
+
+const goToAppointment = () => {
+  router.push('/appointment')
+}
+
+const goToEvaluations = () => {
+  router.push('/evaluations')
 }
 </script>
 
@@ -87,25 +104,25 @@ const goToServiceDetail = (serviceId) => {
         </div>
         
         <div class="features-grid">
-          <div class="feature-card feature-card-primary">
+          <div class="feature-card feature-card-primary" @click="goToProfessionalService">
             <div class="feature-icon">🏥</div>
             <h3 class="feature-title">专业陪诊</h3>
             <p class="feature-desc">经验丰富的陪诊员全程陪伴，协助挂号、就诊、取药</p>
           </div>
           
-          <div class="feature-card feature-card-success">
+          <div class="feature-card feature-card-success" @click="goToHealthRecord">
             <div class="feature-icon">📋</div>
             <h3 class="feature-title">健康档案</h3>
             <p class="feature-desc">建立个人健康档案，记录每次就医信息，方便复诊参考</p>
           </div>
           
-          <div class="feature-card feature-card-info">
+          <div class="feature-card feature-card-info" @click="goToAppointment">
             <div class="feature-icon">📱</div>
             <h3 class="feature-title">在线预约</h3>
             <p class="feature-desc">便捷的在线预约系统，随时预约服务，一键下单</p>
           </div>
           
-          <div class="feature-card feature-card-warning">
+          <div class="feature-card feature-card-warning" @click="goToEvaluations">
             <div class="feature-icon">⭐</div>
             <h3 class="feature-title">服务评价</h3>
             <p class="feature-desc">透明的服务评价体系，选择放心服务，安心就医</p>

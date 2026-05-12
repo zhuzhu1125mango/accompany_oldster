@@ -8,6 +8,8 @@ import java.util.List;
 public interface OrderService {
     // 创建订单
     Order createOrder(OrderCreateDTO orderCreateDTO, Long userId);
+    // 批量创建订单
+    List<Order> createOrders(List<OrderCreateDTO> orderCreateDTOs, Long userId);
     // 确认订单（代替支付）
     Order confirmOrder(Long id);
     // 开始服务

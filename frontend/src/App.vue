@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter, useRoute, RouterLink } from 'vue-router'
 import { useUserStore } from './store/user'
 import { useMessageStore } from './store/message'
-import { api } from './store/user'
+import api from './utils/api'
+import { NAVIGATION_ITEMS, ROLES } from './utils/permissions'
 import MessageToast from './components/MessageToast.vue'
 
 const router = useRouter()
@@ -12,14 +13,55 @@ const userStore = useUserStore()
 const messageStore = useMessageStore()
 
 const isLoggedIn = computed(() => userStore.isLoggedIn)
-const isCompanion = computed(() => userStore.userInfo?.role === 'companion')
-const isCommunityAdmin = computed(() => userStore.userInfo?.role === 'community_admin')
-const isSystemAdmin = computed(() => userStore.userInfo?.role === 'system_admin')
+
+function decodeRoleFromToken(token) {
+  if (!token) return null
+  try {
+    const base64Url = token.split('.')[1]
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    )
+    const payload = JSON.parse(jsonPayload)
+    return payload.role || null
+  } catch (e) {
+    return null
+  }
+}
+
+const userRole = computed(() => {
+  const token = localStorage.getItem('token')
+  const roleFromToken = decodeRoleFromToken(token)
+  if (roleFromToken) {
+    return roleFromToken
+  }
+  if (userStore.userInfo?.role) {
+    return userStore.userInfo.role
+  }
+  const storedRole = localStorage.getItem('userRole')
+  return storedRole || null
+})
+
+const isElderly = computed(() => userRole.value === ROLES.ELDERLY_USER || userRole.value === '老人用户')
+const isCompanion = computed(() => userRole.value === ROLES.COMPANION || userRole.value === '陪诊员')
+const isCommunityAdmin = computed(() => userRole.value === ROLES.COMMUNITY_ADMIN || userRole.value === '社区管理员')
+const isSystemAdmin = computed(() => userRole.value === ROLES.SYSTEM_ADMIN || userRole.value === '系统管理员')
 const isAdmin = computed(() => isCommunityAdmin.value || isSystemAdmin.value)
-const isElderly = computed(() => userStore.userInfo?.role === 'elderly_user')
+
 const userPoints = computed(() => userStore.userInfo?.points || 0)
 const unreadNotificationCount = ref(0)
 const isMobileMenuOpen = ref(false)
+
+const visibleNavigationItems = computed(() => {
+  if (!isLoggedIn.value || !userRole.value) return []
+  
+  return Object.entries(NAVIGATION_ITEMS)
+    .filter(([key, item]) => item.roles.includes(userRole.value))
+    .map(([key, item]) => ({ ...item, key }))
+})
 
 const isAuthPage = computed(() => {
   const authRoutes = ['login', 'register']
@@ -47,6 +89,7 @@ const toggleMobileMenu = () => {
 
 onMounted(() => {
   fetchUnreadCount()
+  setInterval(fetchUnreadCount, 10000)
 })
 </script>
 
@@ -67,84 +110,59 @@ onMounted(() => {
           
           <div class="navbar-menu" :class="{ 'navbar-menu-active': isMobileMenuOpen }">
             <ul class="menu-items">
-              <li class="menu-item">
-                <a href="/" class="menu-link" :class="{ active: route.path === '/' }">
+              <li class="menu-item" v-if="!isLoggedIn">
+                <RouterLink to="/" class="menu-link" :class="{ active: route.path === '/' }">
                   <span class="menu-icon">🏠</span>
                   <span class="menu-text">首页</span>
-                </a>
+                </RouterLink>
               </li>
-              <li class="menu-item">
-                <a href="/services" class="menu-link" :class="{ active: route.path.startsWith('/services') }">
-                  <span class="menu-icon">🏥</span>
-                  <span class="menu-text">服务列表</span>
-                </a>
-              </li>
-              <li class="menu-item" v-if="isLoggedIn && (isCompanion || isAdmin)">
-                <a href="/orders" class="menu-link" :class="{ active: route.path.startsWith('/orders') }">
-                  <span class="menu-icon">📋</span>
-                  <span class="menu-text">我的订单</span>
-                </a>
-              </li>
-              <li class="menu-item" v-if="isLoggedIn && isElderly">
-                <a href="/health-record" class="menu-link" :class="{ active: route.path.startsWith('/health-record') }">
-                  <span class="menu-icon">📊</span>
-                  <span class="menu-text">健康档案</span>
-                </a>
-              </li>
-              <li class="menu-item">
-                <a href="/evaluations" class="menu-link" :class="{ active: route.path.startsWith('/evaluations') }">
-                  <span class="menu-icon">⭐</span>
-                  <span class="menu-text">服务评价</span>
-                </a>
-              </li>
-              <li class="menu-item" v-if="isLoggedIn">
-                <a href="/notifications" class="menu-link notification-link" :class="{ active: route.path.startsWith('/notifications') }">
-                  <span class="menu-icon">🔔</span>
-                  <span class="menu-text">我的通知</span>
-                  <span v-if="unreadNotificationCount > 0" class="notification-badge">{{ unreadNotificationCount > 99 ? '99+' : unreadNotificationCount }}</span>
-                </a>
-              </li>
-              <li class="menu-item" v-if="isLoggedIn">
-                <a href="/feedback" class="menu-link" :class="{ active: route.path.startsWith('/feedback') }">
-                  <span class="menu-icon">💬</span>
-                  <span class="menu-text">我的反馈</span>
-                </a>
-              </li>
-              <li class="menu-item" v-if="isLoggedIn && isAdmin">
-                <a href="/admin" class="menu-link" :class="{ active: route.path.startsWith('/admin') && !isSystemAdmin }">
-                  <span class="menu-icon">⚙️</span>
-                  <span class="menu-text">管理中心</span>
-                </a>
-              </li>
-              <li class="menu-item" v-if="isLoggedIn && isSystemAdmin">
-                <a href="/system-admin" class="menu-link system-admin-link" :class="{ active: route.path.startsWith('/system-admin') }">
-                  <span class="menu-icon">🛡️</span>
-                  <span class="menu-text">系统管理</span>
-                </a>
-              </li>
-              <li class="menu-item points-item" v-if="isLoggedIn && isCompanion">
-                <div class="points-badge">
-                  <span class="points-icon">🌟</span>
-                  <span class="points-text">{{ userPoints }} 积分</span>
-                </div>
-              </li>
-              <li class="menu-item" v-if="isLoggedIn">
-                <a href="/profile" class="menu-link" :class="{ active: route.path.startsWith('/profile') }">
-                  <span class="menu-icon">👤</span>
-                  <span class="menu-text">个人中心</span>
-                </a>
-              </li>
+              <template v-if="isLoggedIn">
+                <li 
+                  v-for="item in visibleNavigationItems" 
+                  :key="item.key" 
+                  class="menu-item"
+                  :class="{ 'points-item': item.key === 'points' }"
+                >
+                  <RouterLink 
+                    v-if="item.key !== 'points'"
+                    :to="item.path" 
+                    class="menu-link"
+                    :class="{ 
+                      active: (item.key === 'home' ? route.path === item.path : route.path.startsWith(item.path)) && !(item.key === 'admin' && route.path.startsWith('/system-admin')),
+                      'system-admin-link': item.key === 'systemAdmin'
+                    }"
+                  >
+                    <span class="menu-icon">{{ item.icon }}</span>
+                    <span class="menu-text">{{ item.text }}</span>
+                    <span 
+                      v-if="item.key === 'notifications' && unreadNotificationCount > 0" 
+                      class="notification-badge"
+                    >
+                      {{ unreadNotificationCount > 99 ? '99+' : unreadNotificationCount }}
+                    </span>
+                  </RouterLink>
+                  <RouterLink 
+                    v-else
+                    :to="item.path" 
+                    class="points-badge menu-link"
+                    :class="{ active: route.path === item.path }"
+                  >
+                    <span class="points-icon">{{ item.icon }}</span>
+                    <span class="points-text">{{ userPoints }} 积分</span>
+                  </RouterLink>
+                </li>
+              </template>
               <li class="menu-item" v-if="!isLoggedIn">
-                <a href="/login" class="menu-link btn-login" :class="{ active: route.path === '/login' }">
+                <RouterLink to="/login" class="menu-link btn-login" :class="{ active: route.path === '/login' }">
                   <span class="menu-icon">🔐</span>
                   <span class="menu-text">登录</span>
-                </a>
+                </RouterLink>
               </li>
               <li class="menu-item" v-if="!isLoggedIn">
-                <a href="/register" class="menu-link btn-register" :class="{ active: route.path === '/register' }">
+                <RouterLink to="/register" class="menu-link btn-register" :class="{ active: route.path === '/register' }">
                   <span class="menu-icon">📝</span>
                   <span class="menu-text">注册</span>
-                </a>
+                </RouterLink>
               </li>
               <li class="menu-item" v-if="isLoggedIn">
                 <a href="#" @click.prevent="logout" class="menu-link btn-logout">
@@ -187,10 +205,10 @@ onMounted(() => {
             <div class="footer-section footer-links">
               <h4 class="section-title">快速链接</h4>
               <ul class="link-list">
-                <li><a href="/">首页</a></li>
-                <li><a href="/services">服务列表</a></li>
-                <li><a href="/evaluations">服务评价</a></li>
-                <li><a href="/feedback">意见反馈</a></li>
+                <li><RouterLink to="/">首页</RouterLink></li>
+                <li><RouterLink to="/services">服务列表</RouterLink></li>
+                <li><RouterLink to="/evaluations">服务评价</RouterLink></li>
+                <li><RouterLink to="/feedback">意见反馈</RouterLink></li>
               </ul>
             </div>
             
@@ -393,6 +411,17 @@ onMounted(() => {
   background: rgba(255, 215, 0, 0.2);
   border-radius: var(--border-radius-md);
   border: 1px solid rgba(255, 215, 0, 0.3);
+  text-decoration: none;
+}
+
+.points-badge:hover {
+  background: rgba(255, 215, 0, 0.3);
+  border-color: rgba(255, 215, 0, 0.5);
+}
+
+.points-badge.active {
+  background: rgba(255, 215, 0, 0.35);
+  border-color: rgba(255, 215, 0, 0.6);
 }
 
 .points-icon {

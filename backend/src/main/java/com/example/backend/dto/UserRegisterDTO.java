@@ -1,5 +1,6 @@
 package com.example.backend.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
 
 import jakarta.validation.constraints.Email;
@@ -8,6 +9,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 @Data
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class UserRegisterDTO {
 
     @NotBlank(message = "用户名不能为空")
@@ -15,7 +17,7 @@ public class UserRegisterDTO {
     private String username;
 
     @NotBlank(message = "密码不能为空")
-    @Size(min = 6, max = 100, message = "密码长度必须在6-100之间")
+    @Size(min = 8, max = 100, message = "密码长度必须在8-100之间")
     private String password;
 
     @NotBlank(message = "姓名不能为空")
@@ -35,7 +37,8 @@ public class UserRegisterDTO {
 
     private String gender;
 
-    @Pattern(regexp = "^[1-9]\\d{5}(18|19|20)\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])\\d{3}[\\dXx]$", message = "身份证号格式不正确")
+    // 暂时放松身份证号验证，只做长度检查
+    @Size(max = 18, message = "身份证号不能超过18位")
     private String idCard;
 
     private String roleName;

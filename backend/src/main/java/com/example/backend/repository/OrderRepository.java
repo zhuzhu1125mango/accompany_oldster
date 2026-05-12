@@ -4,20 +4,30 @@ import com.example.backend.entity.Order;
 import com.example.backend.entity.OrderStatus;
 import com.example.backend.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
     Order findByOrderNo(String orderNo);
-    List<Order> findByUser(User user);
-    List<Order> findByCompanion(User companion);
+    
+    @Query("SELECT o FROM Order o LEFT JOIN FETCH o.user LEFT JOIN FETCH o.companion LEFT JOIN FETCH o.service s LEFT JOIN FETCH s.serviceType LEFT JOIN FETCH o.orderStatus WHERE o.user = :user")
+    List<Order> findByUserWithDetails(@Param("user") User user);
+    
+    @Query("SELECT o FROM Order o LEFT JOIN FETCH o.user LEFT JOIN FETCH o.companion LEFT JOIN FETCH o.service s LEFT JOIN FETCH s.serviceType LEFT JOIN FETCH o.orderStatus WHERE o.companion = :companion")
+    List<Order> findByCompanionWithDetails(@Param("companion") User companion);
+    
     List<Order> findByOrderStatus(OrderStatus orderStatus);
-    List<Order> findByUserAndOrderStatus(User user, OrderStatus orderStatus);
+    
+    @Query("SELECT o FROM Order o LEFT JOIN FETCH o.orderStatus WHERE o.user = :user AND o.orderStatus = :orderStatus")
+    List<Order> findByUserAndOrderStatus(@Param("user") User user, @Param("orderStatus") OrderStatus orderStatus);
 
     @Query("SELECT COUNT(o) FROM Order o")
     Long countTotalOrders();
@@ -36,4 +46,22 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @Query("SELECT DATE(o.createdAt), COUNT(o) FROM Order o WHERE o.createdAt BETWEEN :startDate AND :endDate GROUP BY DATE(o.createdAt)")
     List<Object[]> countOrdersByDate(@Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
+
+    @Query("SELECT o FROM Order o LEFT JOIN FETCH o.user LEFT JOIN FETCH o.companion LEFT JOIN FETCH o.service s LEFT JOIN FETCH s.serviceType LEFT JOIN FETCH o.orderStatus LEFT JOIN FETCH o.hospital")
+    List<Order> findAllWithDetails();
+
+    @Query("SELECT o FROM Order o LEFT JOIN FETCH o.user LEFT JOIN FETCH o.companion LEFT JOIN FETCH o.service s LEFT JOIN FETCH s.serviceType LEFT JOIN FETCH o.orderStatus LEFT JOIN FETCH o.hospital WHERE o.id = :id")
+    Optional<Order> findByIdWithDetails(@Param("id") Long id);
+
+    @Lock(LockModeType.OPTIMISTIC)
+    @Query("SELECT o FROM Order o WHERE o.id = :id")
+    Optional<Order> findByIdWithOptimisticLock(@Param("id") Long id);
+
+    @Query("SELECT o FROM Order o WHERE o.companion = :companion AND o.orderStatus.name NOT IN :excludeStatuses")
+    List<Order> findByCompanionAndOrderStatus_NameNotIn(
+            @Param("companion") User companion,
+            @Param("excludeStatuses") List<String> excludeStatuses);
+
+    @Query("SELECT o FROM Order o LEFT JOIN FETCH o.orderStatus WHERE o.orderNo = :orderNo")
+    Optional<Order> findByOrderNoWithDetails(@Param("orderNo") String orderNo);
 }

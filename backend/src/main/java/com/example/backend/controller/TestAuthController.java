@@ -19,19 +19,19 @@ public class TestAuthController {
         return "这是一个受保护的接口，需要认证";
     }
 
-    @PreAuthorize("hasRole('老人用户')")
+    @PreAuthorize("hasRole('elderly_user')")
     @GetMapping("/elderly")
     public String elderlyEndpoint() {
         return "这是老人用户专用接口";
     }
 
-    @PreAuthorize("hasRole('陪诊员')")
+    @PreAuthorize("hasRole('companion')")
     @GetMapping("/companion")
     public String companionEndpoint() {
         return "这是陪诊员专用接口";
     }
 
-    @PreAuthorize("hasRole('社区管理员')")
+    @PreAuthorize("hasRole('community_admin')")
     @GetMapping("/admin")
     public String adminEndpoint() {
         return "这是社区管理员专用接口";

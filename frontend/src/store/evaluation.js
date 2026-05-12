@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { api } from './user'
+import api from '../utils/api'
 
 export const useEvaluationStore = defineStore('evaluation', {
   state: () => ({
@@ -41,6 +41,24 @@ export const useEvaluationStore = defineStore('evaluation', {
       try {
         const response = await api.post('/evaluations', evaluationData)
         this.evaluations.push(response.data)
+        return response.data
+      } catch (error) {
+        this.error = error.response?.data?.error || '创建评价失败'
+        throw error
+      } finally {
+        this.loading = false
+      }
+    },
+    async createEvaluationWithImages(formData) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await api.post('/evaluations', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data'
+          }
+        })
+        this.evaluations.unshift(response.data)
         return response.data
       } catch (error) {
         this.error = error.response?.data?.error || '创建评价失败'

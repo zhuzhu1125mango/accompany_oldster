@@ -1,47 +1,21 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useServiceStore } from '../store/service'
-import { useOrderStore } from '../store/order'
-import { useUserStore } from '../store/user'
 
 const route = useRoute()
 const router = useRouter()
 const serviceStore = useServiceStore()
-const orderStore = useOrderStore()
-const userStore = useUserStore()
 
-const serviceId = route.params.id
-const quantity = ref(1)
+const serviceId = parseInt(route.params.id)
 const loading = ref(false)
 const error = ref('')
-const success = ref('')
-
-const selectedDate = ref('')
-const selectedTime = ref('')
-const remark = ref('')
-
-const today = new Date()
-const minDate = today.toISOString().split('T')[0]
-
-const timeSlots = [
-  '08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-  '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'
-]
-
-const totalAmount = computed(() => {
-  if (!serviceStore.currentService) return 0
-  return serviceStore.currentService.price * quantity.value
-})
-
-const canSubmit = computed(() => {
-  return selectedDate.value && selectedTime.value
-})
 
 onMounted(async () => {
   loading.value = true
   try {
-    await serviceStore.fetchServiceById(serviceId)
+    const service = await serviceStore.getServiceById(serviceId)
+    serviceStore.currentService = service
   } catch (err) {
     error.value = '获取服务详情失败'
   } finally {
@@ -49,50 +23,8 @@ onMounted(async () => {
   }
 })
 
-const createOrder = async () => {
-  if (!serviceStore.currentService || !canSubmit.value) return
-  
-  loading.value = true
-  error.value = ''
-  success.value = ''
-  
-  try {
-    await orderStore.createOrder({
-      serviceId: serviceStore.currentService.id,
-      quantity: quantity.value,
-      totalAmount: totalAmount.value,
-      serviceDate: selectedDate.value + ' ' + selectedTime.value + ':00',
-      remark: remark.value
-    })
-    success.value = '订单创建成功！正在跳转到订单列表...'
-    setTimeout(() => {
-      router.push('/orders')
-    }, 1500)
-  } catch (err) {
-    error.value = orderStore.error || '创建订单失败，请稍后重试'
-  } finally {
-    loading.value = false
-  }
-}
-
-const increaseQuantity = () => {
-  quantity.value++
-}
-
-const decreaseQuantity = () => {
-  if (quantity.value > 1) {
-    quantity.value--
-  }
-}
-
-const formatDate = (dateStr) => {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  return date.toLocaleDateString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  })
+const goToAppointment = () => {
+  router.push(`/appointment/${serviceId}`)
 }
 </script>
 
@@ -124,6 +56,10 @@ const formatDate = (dateStr) => {
               <span class="price">¥{{ serviceStore.currentService.price }}</span>
             </div>
             <div class="detail-item">
+              <label>服务时长：</label>
+              <span>{{ serviceStore.currentService.duration }}分钟</span>
+            </div>
+            <div class="detail-item">
               <label>服务状态：</label>
               <span :class="['status', serviceStore.currentService.status === 1 ? 'available' : 'unavailable']">
                 {{ serviceStore.currentService.status === 1 ? '可用' : '不可用' }}
@@ -137,69 +73,12 @@ const formatDate = (dateStr) => {
         </div>
         
         <div class="order-section" v-if="serviceStore.currentService.status === 1">
-          <h2>预约服务</h2>
-          <div class="order-form">
-            <div class="form-group">
-              <label>服务日期：</label>
-              <input 
-                type="date" 
-                v-model="selectedDate" 
-                :min="minDate"
-                class="form-control"
-                placeholder="请选择服务日期"
-              />
-            </div>
-            
-            <div class="form-group">
-              <label>服务时间：</label>
-              <div class="time-slots">
-                <button 
-                  v-for="time in timeSlots" 
-                  :key="time"
-                  :class="['time-slot', { active: selectedTime === time }]"
-                  @click="selectedTime = time"
-                >
-                  {{ time }}
-                </button>
-              </div>
-            </div>
-            
-            <div class="form-group">
-              <label>数量：</label>
-              <div class="quantity-buttons">
-                <button @click="decreaseQuantity" class="quantity-btn">-</button>
-                <span class="quantity">{{ quantity }}</span>
-                <button @click="increaseQuantity" class="quantity-btn">+</button>
-              </div>
-            </div>
-            
-            <div class="form-group">
-              <label>备注（选填）：</label>
-              <textarea 
-                v-model="remark" 
-                class="form-control"
-                rows="3"
-                placeholder="请输入特殊需求或备注信息"
-              ></textarea>
-            </div>
-            
-            <div class="total-amount">
-              <label>总价：</label>
-              <span class="total">¥{{ totalAmount }}</span>
-            </div>
-            
-            <button 
-              @click="createOrder" 
-              class="btn btn-primary" 
-              :disabled="loading || !canSubmit"
-            >
-              {{ loading ? '创建订单中...' : '立即预约' }}
-            </button>
-            
-            <p v-if="!canSubmit && !loading" class="warning-text">
-              请选择服务日期和时间
-            </p>
-          </div>
+          <button 
+            @click="goToAppointment" 
+            class="btn btn-primary btn-lg"
+          >
+            立即预约
+          </button>
         </div>
       </div>
     </div>
@@ -334,127 +213,7 @@ const formatDate = (dateStr) => {
   margin-top: 2rem;
   padding-top: 2rem;
   border-top: 1px solid #eee;
-}
-
-.order-form {
-  background-color: #f8f9fa;
-  padding: 1.5rem;
-  border-radius: 8px;
-}
-
-.form-group {
-  margin-bottom: 1rem;
-}
-
-.form-group label {
-  display: block;
-  color: #666;
-  font-weight: 500;
-  margin-bottom: 0.5rem;
-}
-
-.form-control {
-  width: 100%;
-  padding: 0.75rem;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  font-size: 1rem;
-  transition: border-color 0.3s ease;
-  box-sizing: border-box;
-}
-
-.form-control:focus {
-  outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
-}
-
-.form-control[type="date"] {
-  min-width: 200px;
-}
-
-.time-slots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.time-slot {
-  padding: 0.5rem 1rem;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  background-color: white;
-  cursor: pointer;
-  font-size: 0.9rem;
-  transition: all 0.3s ease;
-}
-
-.time-slot:hover {
-  border-color: #667eea;
-  color: #667eea;
-}
-
-.time-slot.active {
-  background-color: #667eea;
-  color: white;
-  border-color: #667eea;
-}
-
-.quantity-buttons {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.quantity-btn {
-  width: 30px;
-  height: 30px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  background-color: white;
-  cursor: pointer;
-  font-size: 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s ease;
-}
-
-.quantity-btn:hover {
-  border-color: #667eea;
-  color: #667eea;
-}
-
-.quantity {
-  min-width: 40px;
   text-align: center;
-  font-size: 1rem;
-  font-weight: 500;
-}
-
-.total-amount {
-  display: flex;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
-.total-amount label {
-  width: 120px;
-  color: #666;
-  font-weight: 500;
-}
-
-.total {
-  font-size: 1.2rem;
-  font-weight: bold;
-  color: #667eea;
-}
-
-.warning-text {
-  color: #856404;
-  font-size: 0.875rem;
-  text-align: center;
-  margin-top: 1rem;
 }
 
 .btn {
@@ -471,6 +230,7 @@ const formatDate = (dateStr) => {
   background-color: #667eea;
   color: white;
   width: 100%;
+  max-width: 300px;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -482,6 +242,11 @@ const formatDate = (dateStr) => {
 .btn-primary:disabled {
   background-color: #a3aed0;
   cursor: not-allowed;
+}
+
+.btn-lg {
+  padding: 1rem 2rem;
+  font-size: 1.1rem;
 }
 
 .loading,
@@ -516,26 +281,6 @@ const formatDate = (dateStr) => {
   }
   
   .detail-item label {
-    width: 100%;
-  }
-  
-  .quantity-control {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
-  }
-  
-  .quantity-control label {
-    width: 100%;
-  }
-  
-  .total-amount {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
-  }
-  
-  .total-amount label {
     width: 100%;
   }
 }

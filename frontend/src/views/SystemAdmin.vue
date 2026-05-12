@@ -1,8 +1,9 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
 import { useUserStore } from '../store/user'
 import { useMessageStore } from '../store/message'
-import { api } from '../store/user'
+import * as echarts from 'echarts'
+import api from '../utils/api'
 
 const userStore = useUserStore()
 const messageStore = useMessageStore()
@@ -35,6 +36,20 @@ const feedbacks = ref([])
 const evaluations = ref([])
 const systemHealth = ref(null)
 const systemInfo = ref(null)
+
+// 图表数据
+const statisticsOverview = ref({})
+const ordersByStatus = ref([])
+const usersByRole = ref([])
+const servicesByType = ref([])
+const orderTrend = ref([])
+const ratingsDistribution = ref([])
+
+// 图表实例
+let ordersChart = null
+let usersChart = null
+let servicesChart = null
+let ratingsChart = null
 
 const showUserModal = ref(false)
 const editingUser = ref(null)
@@ -186,12 +201,210 @@ const fetchSystemInfo = async () => {
   }
 }
 
+// 统计数据API
+const fetchStatisticsOverview = async () => {
+  try {
+    const response = await api.get('/statistics/overview')
+    statisticsOverview.value = response.data
+  } catch (error) {
+    console.error('获取统计概览失败', error)
+  }
+}
+
+const fetchOrdersByStatus = async () => {
+  try {
+    const response = await api.get('/statistics/orders/by-status')
+    ordersByStatus.value = response.data
+  } catch (error) {
+    console.error('获取订单状态分布失败', error)
+  }
+}
+
+const fetchUsersByRole = async () => {
+  try {
+    const response = await api.get('/statistics/users/by-role')
+    usersByRole.value = response.data
+  } catch (error) {
+    console.error('获取用户角色分布失败', error)
+  }
+}
+
+const fetchServicesByType = async () => {
+  try {
+    const response = await api.get('/statistics/services/types')
+    servicesByType.value = response.data
+  } catch (error) {
+    console.error('获取服务类型分布失败', error)
+  }
+}
+
+const fetchOrderTrend = async () => {
+  try {
+    const response = await api.get('/statistics/orders/trend')
+    orderTrend.value = response.data
+  } catch (error) {
+    console.error('获取订单趋势失败', error)
+  }
+}
+
+const fetchRatingsDistribution = async () => {
+  try {
+    const response = await api.get('/statistics/evaluations/ratings')
+    ratingsDistribution.value = response.data
+  } catch (error) {
+    console.error('获取评分分布失败', error)
+  }
+}
+
+// 初始化图表
+const initCharts = async () => {
+  await nextTick()
+  
+  const ordersChartDom = document.getElementById('ordersChart')
+  const usersChartDom = document.getElementById('usersChart')
+  const servicesChartDom = document.getElementById('servicesChart')
+  const ratingsChartDom = document.getElementById('ratingsChart')
+  
+  if (ordersChartDom) {
+    ordersChart = echarts.init(ordersChartDom)
+    updateOrdersChart()
+  }
+  
+  if (usersChartDom) {
+    usersChart = echarts.init(usersChartDom)
+    updateUsersChart()
+  }
+  
+  if (servicesChartDom) {
+    servicesChart = echarts.init(servicesChartDom)
+    updateServicesChart()
+  }
+  
+  if (ratingsChartDom) {
+    ratingsChart = echarts.init(ratingsChartDom)
+    updateRatingsChart()
+  }
+  
+  window.addEventListener('resize', handleResize)
+}
+
+// 更新订单状态图表
+const updateOrdersChart = () => {
+  if (!ordersChart) return
+  const data = ordersByStatus.value.map(item => ({
+    name: item.name,
+    value: item.count
+  }))
+  const option = {
+    title: { text: '订单状态分布', left: 'center' },
+    tooltip: { trigger: 'item' },
+    legend: { orient: 'vertical', left: 'left' },
+    series: [{
+      type: 'pie',
+      radius: ['40%', '70%'],
+      data: data,
+      itemStyle: {
+        borderRadius: 10,
+        borderColor: '#fff',
+        borderWidth: 2
+      },
+      color: ordersByStatus.value.map(item => item.color)
+    }]
+  }
+  ordersChart.setOption(option)
+}
+
+// 更新用户角色图表
+const updateUsersChart = () => {
+  if (!usersChart) return
+  const data = usersByRole.value.map(item => ({
+    name: item.name,
+    value: item.count
+  }))
+  const option = {
+    title: { text: '用户角色分布', left: 'center' },
+    tooltip: { trigger: 'item' },
+    legend: { orient: 'vertical', left: 'left' },
+    series: [{
+      type: 'pie',
+      radius: '60%',
+      data: data,
+      color: usersByRole.value.map(item => item.color)
+    }]
+  }
+  usersChart.setOption(option)
+}
+
+// 更新服务类型图表
+const updateServicesChart = () => {
+  if (!servicesChart) return
+  const option = {
+    title: { text: '服务类型分布', left: 'center' },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    xAxis: {
+      type: 'category',
+      data: servicesByType.value.map(item => item.name)
+    },
+    yAxis: { type: 'value' },
+    series: [{
+      type: 'bar',
+      data: servicesByType.value.map(item => item.count),
+      itemStyle: {
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: '#667eea' },
+          { offset: 1, color: '#764ba2' }
+        ])
+      }
+    }]
+  }
+  servicesChart.setOption(option)
+}
+
+// 更新评分分布图表
+const updateRatingsChart = () => {
+  if (!ratingsChart) return
+  const ratings = ['1星', '2星', '3星', '4星', '5星']
+  const counts = [0, 0, 0, 0, 0]
+  ratingsDistribution.value.forEach(item => {
+    if (item.rating >= 1 && item.rating <= 5) {
+      counts[item.rating - 1] = item.count
+    }
+  })
+  const option = {
+    title: { text: '评分分布', left: 'center' },
+    tooltip: { trigger: 'axis' },
+    xAxis: { type: 'category', data: ratings },
+    yAxis: { type: 'value' },
+    series: [{
+      type: 'bar',
+      data: counts,
+      itemStyle: {
+        color: ['#ff6b6b', '#ffa502', '#feca57', '#ff9ff3', '#1dd1a1']
+      }
+    }]
+  }
+  ratingsChart.setOption(option)
+}
+
+const handleResize = () => {
+  ordersChart?.resize()
+  usersChart?.resize()
+  servicesChart?.resize()
+  ratingsChart?.resize()
+}
+
 const loadData = async () => {
   loading.value = true
   try {
     switch (activeMainTab.value) {
       case 'dashboard':
-        await fetchDashboardStats()
+        await Promise.all([
+          fetchDashboardStats(),
+          fetchOrdersByStatus(),
+          fetchUsersByRole(),
+          fetchServicesByType(),
+          fetchRatingsDistribution()
+        ])
         break
       case 'users':
         await Promise.all([fetchUsers(), fetchRoles()])
@@ -224,8 +437,35 @@ const loadData = async () => {
   }
 }
 
+let pollInterval = null
+
 onMounted(() => {
   loadData()
+  pollInterval = setInterval(loadData, 10000)
+})
+
+onUnmounted(() => {
+  if (pollInterval) {
+    clearInterval(pollInterval)
+  }
+})
+
+// 监听activeMainTab变化
+watch(activeMainTab, async (newVal) => {
+  if (newVal === 'dashboard') {
+    await nextTick()
+    initCharts()
+  }
+})
+
+// 监听统计数据变化
+watch([ordersByStatus, usersByRole, servicesByType, ratingsDistribution], () => {
+  if (activeMainTab.value === 'dashboard') {
+    updateOrdersChart()
+    updateUsersChart()
+    updateServicesChart()
+    updateRatingsChart()
+  }
 })
 
 const openUserModal = (user) => {
@@ -598,6 +838,26 @@ const getRatingStars = (rating) => {
                       <span class="detail-label">{{ getRoleLabel([{ name: role }]) }}</span>
                       <span class="detail-value">{{ count }}</span>
                     </div>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- 图表区域 -->
+              <div class="charts-section">
+                <div class="chart-row">
+                  <div class="chart-card">
+                    <div id="ordersChart" class="chart-container"></div>
+                  </div>
+                  <div class="chart-card">
+                    <div id="usersChart" class="chart-container"></div>
+                  </div>
+                </div>
+                <div class="chart-row">
+                  <div class="chart-card">
+                    <div id="servicesChart" class="chart-container"></div>
+                  </div>
+                  <div class="chart-card">
+                    <div id="ratingsChart" class="chart-container"></div>
                   </div>
                 </div>
               </div>
@@ -1721,6 +1981,40 @@ textarea.form-control {
     padding: 0.25rem 0.5rem;
     font-size: 0.7rem;
     margin-right: 0.2rem;
+  }
+}
+
+/* 图表样式 */
+.charts-section {
+  margin-top: 1.5rem;
+}
+
+.chart-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.chart-card {
+  background: white;
+  border-radius: 12px;
+  padding: 1.25rem;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+}
+
+.chart-container {
+  width: 100%;
+  height: 350px;
+}
+
+@media (max-width: 992px) {
+  .chart-row {
+    grid-template-columns: 1fr;
+  }
+  
+  .chart-container {
+    height: 300px;
   }
 }
 </style>

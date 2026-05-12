@@ -4,6 +4,7 @@ import com.example.backend.entity.*;
 import com.example.backend.exception.BusinessException;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.repository.*;
+import com.example.backend.service.PointsService;
 import com.example.backend.service.SystemAdminService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +33,7 @@ public class SystemAdminServiceImpl implements SystemAdminService {
     private final LoginLogRepository loginLogRepository;
     private final FeedbackRepository feedbackRepository;
     private final EvaluationRepository evaluationRepository;
+    private final PointsService pointsService;
 
     private static final Set<Integer> VALID_USER_STATUSES = Set.of(0, 1);
     private static final Set<Integer> VALID_SERVICE_STATUSES = Set.of(0, 1);
@@ -45,7 +47,8 @@ public class SystemAdminServiceImpl implements SystemAdminService {
                                    OrderStatusRepository orderStatusRepository,
                                    LoginLogRepository loginLogRepository,
                                    FeedbackRepository feedbackRepository,
-                                   EvaluationRepository evaluationRepository) {
+                                   EvaluationRepository evaluationRepository,
+                                   PointsService pointsService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.serviceTypeRepository = serviceTypeRepository;
@@ -55,6 +58,7 @@ public class SystemAdminServiceImpl implements SystemAdminService {
         this.loginLogRepository = loginLogRepository;
         this.feedbackRepository = feedbackRepository;
         this.evaluationRepository = evaluationRepository;
+        this.pointsService = pointsService;
     }
 
     @Override
@@ -103,14 +107,14 @@ public class SystemAdminServiceImpl implements SystemAdminService {
     @Override
     public List<Map<String, Object>> getAllUsersDetail() {
         logger.info("获取所有用户详细信息");
-        List<User> users = userRepository.findAll();
+        List<User> users = userRepository.findAllWithRoles();
         return users.stream().map(this::convertUserToDetail).collect(Collectors.toList());
     }
 
     @Override
     public Map<String, Object> getUserDetail(Long userId) {
         logger.info("获取用户详细信息: {}", userId);
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdWithRoles(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("用户不存在"));
         return convertUserToDetail(user);
     }
@@ -148,7 +152,7 @@ public class SystemAdminServiceImpl implements SystemAdminService {
     public Map<String, Object> updateUser(Long userId, Map<String, Object> userData) {
         logger.info("更新用户信息: {}", userId);
 
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdWithRoles(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("用户不存在"));
 
         if (userData.containsKey("name")) {
@@ -177,7 +181,7 @@ public class SystemAdminServiceImpl implements SystemAdminService {
     @Override
     public void deleteUser(Long userId) {
         logger.info("删除用户: {}", userId);
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdWithRoles(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("用户不存在"));
 
         if (user.getRoles() != null && user.getRoles().stream()
@@ -196,7 +200,7 @@ public class SystemAdminServiceImpl implements SystemAdminService {
             throw new BusinessException("无效的用户状态值");
         }
 
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdWithRoles(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("用户不存在"));
 
         if (user.getRoles() != null && user.getRoles().stream()
@@ -293,12 +297,6 @@ public class SystemAdminServiceImpl implements SystemAdminService {
         if (serviceTypeData.getDescription() != null) {
             serviceType.setDescription(serviceTypeData.getDescription());
         }
-        if (serviceTypeData.getPrice() != null) {
-            serviceType.setPrice(serviceTypeData.getPrice());
-        }
-        if (serviceTypeData.getDuration() != null) {
-            serviceType.setDuration(serviceTypeData.getDuration());
-        }
 
         return serviceTypeRepository.save(serviceType);
     }
@@ -371,7 +369,7 @@ public class SystemAdminServiceImpl implements SystemAdminService {
     @Override
     public List<Map<String, Object>> getAllOrdersDetail() {
         logger.info("获取所有订单详情");
-        List<Order> orders = orderRepository.findAll();
+        List<Order> orders = orderRepository.findAllWithDetails();
         return orders.stream().map(this::convertOrderToDetail).collect(Collectors.toList());
     }
 
@@ -429,18 +427,26 @@ public class SystemAdminServiceImpl implements SystemAdminService {
     }
 
     @Override
+    @Transactional
     public void updateOrderStatus(Long orderId, Long orderStatusId) {
         logger.info("更新订单状态: {} -> {}", orderId, orderStatusId);
 
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("订单不存在"));
 
         OrderStatus orderStatus = orderStatusRepository.findById(orderStatusId)
                 .orElseThrow(() -> new ResourceNotFoundException("订单状态不存在"));
 
+        String oldStatusName = order.getOrderStatus().getName();
         order.setOrderStatus(orderStatus);
         updateOrderTimeFields(order, orderStatus.getName());
-        orderRepository.save(order);
+        Order savedOrder = orderRepository.save(order);
+
+        if ("已完成".equals(orderStatus.getName()) && !"已完成".equals(oldStatusName)) {
+            if (savedOrder.getCompanion() != null) {
+                pointsService.addPointsFromOrder(savedOrder);
+            }
+        }
     }
 
     private void updateOrderTimeFields(Order order, String statusName) {

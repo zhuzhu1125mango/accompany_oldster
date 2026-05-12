@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { api } from './user'
+import api from '../utils/api'
 
 export const useOrderStore = defineStore('order', {
   state: () => ({
@@ -14,9 +14,10 @@ export const useOrderStore = defineStore('order', {
       this.error = null
       try {
         const response = await api.get('/orders')
-        this.orders = response.data
+        this.orders = Array.isArray(response.data) ? response.data : []
       } catch (error) {
         this.error = error.response?.data?.error || '获取订单列表失败'
+        this.orders = []
       } finally {
         this.loading = false
       }
@@ -43,8 +44,13 @@ export const useOrderStore = defineStore('order', {
           serviceId: orderData.serviceId,
           quantity: orderData.quantity,
           totalAmount: orderData.totalAmount,
-          serviceDate: orderData.serviceDate,
-          remark: orderData.remark
+          appointmentTime: orderData.appointmentTime,
+          notes: orderData.notes,
+          hospitalId: orderData.hospitalId,
+          patientName: orderData.patientName,
+          patientPhone: orderData.patientPhone,
+          patientIdCard: orderData.patientIdCard,
+          companionId: orderData.companionId
         })
         this.orders.push(response.data)
         return response.data

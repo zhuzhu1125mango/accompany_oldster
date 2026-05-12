@@ -102,31 +102,54 @@ public class ServiceServiceImpl implements ServiceService {
     @Override
     public ServiceEntity getServiceById(Long id) {
         logger.info("根据ID获取服务: {}", id);
-        return serviceRepository.findById(id).orElseThrow(() -> new RuntimeException("服务不存在"));
+        return serviceRepository.findByIdWithDetails(id).orElseThrow(() -> new RuntimeException("服务不存在"));
     }
 
     @Override
     public List<ServiceEntity> getAllServices() {
         logger.info("获取所有服务");
-        return serviceRepository.findAll();
+        return serviceRepository.findAllWithDetails();
     }
 
     @Override
     public List<ServiceEntity> getServicesByCompanionId(Long companionId) {
         logger.info("根据陪诊员ID获取服务: {}", companionId);
-        User companion = userRepository.findById(companionId).orElseThrow(() -> new RuntimeException("陪诊员不存在"));
-        return serviceRepository.findByCompanion(companion);
+        return serviceRepository.findByCompanionIdWithDetails(companionId);
     }
 
     @Override
     public List<ServiceEntity> getServicesByServiceTypeId(Long serviceTypeId) {
         logger.info("根据服务类型ID获取服务: {}", serviceTypeId);
-        return serviceRepository.findByServiceType_Id(serviceTypeId);
+        return serviceRepository.findByServiceTypeIdWithDetails(serviceTypeId);
     }
 
     @Override
     public List<ServiceEntity> getAvailableServices() {
         logger.info("获取可用服务");
-        return serviceRepository.findByStatus(1); // 1表示可用
+        return serviceRepository.findAllWithDetails().stream()
+                .filter(s -> s.getStatus() != null && s.getStatus() == 1)
+                .toList();
+    }
+
+    @Override
+    public List<ServiceEntity> createServices(List<ServiceDTO> serviceDTOs) {
+        logger.info("批量创建服务: 服务数量 {}", serviceDTOs.size());
+        if (serviceDTOs.isEmpty()) {
+            throw new RuntimeException("服务列表不能为空");
+        }
+        if (serviceDTOs.size() > 100) {
+            throw new RuntimeException("单次批量创建服务数量不能超过100条");
+        }
+        
+        try {
+            List<ServiceEntity> services = serviceDTOs.stream()
+                    .map(this::createService)
+                    .toList();
+            logger.info("批量创建服务成功，共创建 {} 条服务", services.size());
+            return services;
+        } catch (Exception e) {
+            logger.error("批量创建服务失败: {}", e.getMessage());
+            throw new RuntimeException("批量创建服务失败: " + e.getMessage());
+        }
     }
 }

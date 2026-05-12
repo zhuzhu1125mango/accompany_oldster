@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useUserStore } from '../store/user'
-import { api } from '../store/user'
+import api from '../utils/api'
 
 const userStore = useUserStore()
+const router = useRouter()
 
 const loading = ref(false)
 const error = ref('')
@@ -15,8 +17,8 @@ const oldPassword = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
 
-const isSystemAdmin = computed(() => userStore.userInfo?.role === '系统管理员')
-const isCompanion = computed(() => userStore.userInfo?.role === '陪诊员')
+const isSystemAdmin = computed(() => userStore.userInfo?.role === 'system_admin' || userStore.userInfo?.role === '系统管理员')
+const isCompanion = computed(() => userStore.userInfo?.role === 'companion' || userStore.userInfo?.role === '陪诊员')
 
 const canEditProfile = computed(() => !isSystemAdmin.value)
 
@@ -97,6 +99,10 @@ const getRoleLabel = (role) => {
   return roleMap[role?.toLowerCase()] || role || '未知角色'
 }
 
+const goToPointsDetail = () => {
+  router.push('/points')
+}
+
 onMounted(() => {
   if (!userStore.userInfo) {
     userStore.userInfo = JSON.parse(localStorage.getItem('userInfo') || 'null')
@@ -144,9 +150,10 @@ onMounted(() => {
                 <label>手机号</label>
                 <span>{{ userStore.userInfo.phone || '未设置' }}</span>
               </div>
-              <div v-if="isCompanion" class="info-item">
+              <div v-if="isCompanion" class="info-item points-item" @click="goToPointsDetail">
                 <label>积分</label>
-                <span class="points">{{ userStore.userInfo.points || 0 }}</span>
+                <span class="points">{{ userStore.userInfo?.points || 0 }}</span>
+                <span class="arrow">→</span>
               </div>
               <div class="info-item">
                 <label>角色</label>
@@ -376,6 +383,23 @@ onMounted(() => {
 .info-item span {
   color: #333;
   font-weight: 500;
+}
+
+.info-item.points-item {
+  cursor: pointer;
+  transition: background-color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.info-item.points-item:hover {
+  background-color: #e2e8f0;
+}
+
+.info-item.points-item .arrow {
+  color: #667eea;
+  font-weight: bold;
 }
 
 .info-item span.points {

@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -61,6 +62,7 @@ public class NotificationController {
     }
 
     @PutMapping("/{id}/read")
+    @Transactional
     public ResponseEntity<Map<String, Boolean>> markAsRead(@PathVariable Long id, Authentication authentication) {
         User user = getCurrentUser(authentication);
         if (user == null) {
@@ -73,6 +75,7 @@ public class NotificationController {
     }
 
     @PutMapping("/read-all")
+    @Transactional
     public ResponseEntity<Map<String, Integer>> markAllAsRead(Authentication authentication) {
         User user = getCurrentUser(authentication);
         if (user == null) {
@@ -85,6 +88,7 @@ public class NotificationController {
     }
 
     @DeleteMapping("/{id}")
+    @Transactional
     public ResponseEntity<Map<String, Boolean>> deleteNotification(@PathVariable Long id, Authentication authentication) {
         boolean success = notificationService.deleteNotification(id);
         Map<String, Boolean> result = new HashMap<>();

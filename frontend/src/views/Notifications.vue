@@ -62,10 +62,10 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useUserStore } from '../store/user'
 import { useMessageStore } from '../store/message'
-import { api } from '../store/user'
+import api from '../utils/api'
 
 const userStore = useUserStore()
 const messageStore = useMessageStore()
@@ -74,18 +74,17 @@ const notifications = ref([])
 const loading = ref(false)
 
 const unreadCount = computed(() => {
-  return notifications.value.filter(n => !n.isRead).length
+  const list = Array.isArray(notifications.value) ? notifications.value : []
+  return list.filter(n => !n.isRead).length
 })
 
 const fetchNotifications = async () => {
-  loading.value = true
   try {
     const response = await api.get('/notifications')
-    notifications.value = response.data
+    notifications.value = Array.isArray(response.data) ? response.data : []
   } catch (error) {
-    messageStore.error('获取通知列表失败')
-  } finally {
-    loading.value = false
+    console.error('获取通知列表失败:', error)
+    // 不显示错误消息，避免用户打扰
   }
 }
 
@@ -118,7 +117,7 @@ const deleteNotification = async (id) => {
   if (!confirm('确定要删除这条通知吗？')) return
   try {
     await api.delete(`/notifications/${id}`)
-    notifications.value = notifications.value.filter(n => n.id !== id)
+    notifications.value = Array.isArray(notifications.value) ? notifications.value.filter(n => n.id !== id) : []
     messageStore.success('删除成功')
   } catch (error) {
     messageStore.error('删除失败')
@@ -145,8 +144,17 @@ const formatDate = (dateString) => {
   return date.toLocaleString('zh-CN')
 }
 
+let pollInterval = null
+
 onMounted(() => {
   fetchNotifications()
+  pollInterval = setInterval(fetchNotifications, 30000) // 30秒刷新一次，避免频繁请求
+})
+
+onUnmounted(() => {
+  if (pollInterval) {
+    clearInterval(pollInterval)
+  }
 })
 </script>
 

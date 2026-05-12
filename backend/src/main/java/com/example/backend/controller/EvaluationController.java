@@ -139,6 +139,30 @@ public class EvaluationController {
         }
     }
 
+    @PostMapping("/batch")
+    public ResponseEntity<?> createEvaluations(@RequestBody List<EvaluationDTO> evaluationDTOs) {
+        logger.info("批量创建评价: 评价数量 {}", evaluationDTOs.size());
+        try {
+            List<Evaluation> evaluations = evaluationService.createEvaluations(evaluationDTOs);
+            List<EvaluationDTO> responseDTOs = evaluations.stream()
+                    .map(this::convertToDTO)
+                    .collect(Collectors.toList());
+            
+            return ResponseEntity.status(HttpStatus.CREATED).body(java.util.Map.of(
+                "success", true,
+                "message", "批量创建成功",
+                "createdCount", responseDTOs.size(),
+                "data", responseDTOs
+            ));
+        } catch (Exception e) {
+            logger.error("批量创建评价失败: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(java.util.Map.of(
+                "success", false,
+                "message", e.getMessage()
+            ));
+        }
+    }
+
     private EvaluationDTO convertToDTO(Evaluation evaluation) {
         EvaluationDTO dto = new EvaluationDTO();
         BeanUtils.copyProperties(evaluation, dto);

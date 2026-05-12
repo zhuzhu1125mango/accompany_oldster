@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { api } from './user'
+import api from '../utils/api'
 
 export const useHealthRecordStore = defineStore('healthRecord', {
   state: () => ({
@@ -60,6 +60,36 @@ export const useHealthRecordStore = defineStore('healthRecord', {
         return response.data
       } catch (error) {
         this.error = error.response?.data?.error || '添加健康检查记录失败'
+        throw error
+      } finally {
+        this.loading = false
+      }
+    },
+    async updateHealthCheckRecord(id, healthCheckRecordData) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await api.put(`/health-records/health-check-records/${id}`, healthCheckRecordData)
+        const index = this.healthCheckRecords.findIndex(r => r.id === id)
+        if (index !== -1) {
+          this.healthCheckRecords[index] = response.data
+        }
+        return response.data
+      } catch (error) {
+        this.error = error.response?.data?.error || '更新健康检查记录失败'
+        throw error
+      } finally {
+        this.loading = false
+      }
+    },
+    async deleteHealthCheckRecord(id) {
+      this.loading = true
+      this.error = null
+      try {
+        await api.delete(`/health-records/health-check-records/${id}`)
+        this.healthCheckRecords = this.healthCheckRecords.filter(r => r.id !== id)
+      } catch (error) {
+        this.error = error.response?.data?.error || '删除健康检查记录失败'
         throw error
       } finally {
         this.loading = false

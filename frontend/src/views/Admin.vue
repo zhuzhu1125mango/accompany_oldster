@@ -2,7 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useUserStore } from '../store/user'
 import { useMessageStore } from '../store/message'
-import { api } from '../store/user'
+import api from '../utils/api'
 
 const userStore = useUserStore()
 const messageStore = useMessageStore()
@@ -24,7 +24,7 @@ const selectedUserForRole = ref(null)
 const newUserRole = ref('')
 
 const isSystemAdmin = computed(() => {
-  return userStore.userInfo?.role === '系统管理员'
+  return userStore.userInfo?.role === 'system_admin' || userStore.userInfo?.role === '系统管理员'
 })
 
 const tabs = computed(() => {

@@ -23,12 +23,6 @@ public class ServiceType {
     @Column(name = "description")
     private String description;
 
-    @Column(name = "price", nullable = false)
-    private Double price;
-
-    @Column(name = "duration", nullable = false) // 服务时长（分钟）
-    private Integer duration;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

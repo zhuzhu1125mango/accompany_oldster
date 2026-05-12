@@ -34,8 +34,8 @@ public class ServiceEntity {
     @Column(name = "price", nullable = false)
     private Double price;
 
-    @Column(name = "duration", nullable = false) // 服务时长（分钟）
-    private Integer duration;
+    @Column(name = "duration", nullable = false, columnDefinition = "INT DEFAULT 60") // 服务时长（分钟）
+    private Integer duration = 60;
 
     @Column(name = "status", nullable = false) // 服务状态：1-可用，0-不可用
     private Integer status;
@@ -53,6 +53,9 @@ public class ServiceEntity {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
+        if (duration == null) {
+            duration = 60;
+        }
     }
 
     @PreUpdate

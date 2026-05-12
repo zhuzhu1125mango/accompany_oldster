@@ -143,26 +143,26 @@ public class AuthService {
                 throw new LoginException(errorMessage);
             }
 
-            // 检查角色是否匹配
-            boolean roleMatch = false;
+            // 检查角色是否匹配，并获取数据库中的实际角色名称
+            String actualRole = null;
             for (Role userRole : user.getRoles()) {
                 if (userRole.getName().equals(role)) {
-                    roleMatch = true;
+                    actualRole = userRole.getName();
                     break;
                 }
             }
-            if (!roleMatch) {
+            if (actualRole == null) {
                 errorMessage = "角色选择错误";
                 throw new LoginException(errorMessage);
             }
 
             success = true;
 
-            // 生成JWT token
-            logger.info("准备生成JWT token，用户名: {}, 角色: {}", user.getUsername(), role);
+            // 生成JWT token（使用数据库中的实际角色名称）
+            logger.info("准备生成JWT token，用户名: {}, 角色: {}", user.getUsername(), actualRole);
             String token;
             try {
-                token = jwtUtil.generateToken(user.getUsername(), role);
+                token = jwtUtil.generateToken(user.getUsername(), actualRole);
                 logger.info("JWT token生成成功，长度: {}", token != null ? token.length() : 0);
             } catch (Exception jwtEx) {
                 logger.error("JWT token生成失败: {}", jwtEx.getMessage(), jwtEx);

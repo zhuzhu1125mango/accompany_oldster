@@ -8,6 +8,8 @@ import java.util.List;
 public interface ServiceService {
     // 创建服务
     ServiceEntity createService(ServiceDTO serviceDTO);
+    // 批量创建服务
+    List<ServiceEntity> createServices(List<ServiceDTO> serviceDTOs);
     // 更新服务
     ServiceEntity updateService(Long id, ServiceDTO serviceDTO);
     // 删除服务

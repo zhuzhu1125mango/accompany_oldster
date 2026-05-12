@@ -9,11 +9,16 @@ const userStore = useUserStore()
 const username = ref('')
 const password = ref('')
 const selectedRole = ref('')
+const selectedAdminType = ref('')
+const showAdminDropdown = ref(false)
 const roles = [
   { value: 'elderly_user', label: '老人用户', color: 'primary' },
   { value: 'companion', label: '陪诊员', color: 'success' },
-  { value: 'community_admin', label: '社区管理员', color: 'info' },
-  { value: 'system_admin', label: '系统管理员', color: 'warning' }
+  { value: 'admin', label: '管理员', color: 'info' }
+]
+const adminTypes = [
+  { value: 'community_admin', label: '社区管理员' },
+  { value: 'system_admin', label: '系统管理员' }
 ]
 const error = ref('')
 const loading = ref(false)
@@ -23,40 +28,42 @@ const handleLogin = async () => {
     error.value = '请输入用户名和密码'
     return
   }
-  
+
   if (!selectedRole.value) {
     error.value = '请选择角色'
     return
   }
-  
+
+  if (selectedRole.value === 'admin' && !selectedAdminType.value) {
+    error.value = '请选择管理员类型'
+    return
+  }
+
   loading.value = true
   error.value = ''
-  
+
   try {
-    console.log('开始登录:', { username: username.value, role: selectedRole.value })
-    await userStore.login(username.value, password.value, selectedRole.value)
-    
-    await new Promise(resolve => setTimeout(resolve, 100))
-    
-    console.log('登录成功，检查localStorage:', {
-      token: localStorage.getItem('token'),
-      userRole: localStorage.getItem('userRole'),
-      userInfo: localStorage.getItem('userInfo')
-    })
-    
+    const roleToLogin = selectedRole.value === 'admin' ? selectedAdminType.value : selectedRole.value
+    await userStore.login(username.value, password.value, roleToLogin)
     router.push('/')
-      .then(() => {
-        console.log('路由跳转成功')
-      })
-      .catch((err) => {
-        console.error('路由跳转失败:', err)
-      })
   } catch (err) {
-    console.error('登录失败:', err)
     error.value = userStore.error || '登录失败，请检查用户名、密码和角色'
   } finally {
     loading.value = false
   }
+}
+
+const selectRole = (roleValue) => {
+  selectedRole.value = roleValue
+  if (roleValue !== 'admin') {
+    selectedAdminType.value = ''
+    showAdminDropdown.value = false
+  }
+}
+
+const selectAdminType = (adminType) => {
+  selectedAdminType.value = adminType
+  showAdminDropdown.value = false
 }
 
 const goToRegister = () => {
@@ -198,21 +205,35 @@ onMounted(() => {
               <span class="role-title">选择角色</span>
             </div>
             <div class="role-grid">
-              <label 
+              <div 
                 v-for="role in roles" 
                 :key="role.value"
                 class="role-option"
-                :class="[`role-${role.color}`]"
+                :class="[`role-${role.color}`, { 'role-selected': selectedRole === role.value }]"
+                @click="selectRole(role.value)"
               >
-                <input 
-                  type="radio" 
-                  v-model="selectedRole" 
-                  :value="role.value"
-                  class="role-radio"
-                />
-                <span class="role-indicator"></span>
+                <span class="role-indicator" :class="{ 'indicator-checked': selectedRole === role.value }"></span>
                 <span class="role-label">{{ role.label }}</span>
-              </label>
+                
+                <!-- 管理员下拉框 -->
+                <div v-if="role.value === 'admin' && selectedRole === 'admin'" class="admin-dropdown">
+                  <div class="dropdown-trigger" @click.stop="showAdminDropdown = !showAdminDropdown">
+                    <span>{{ selectedAdminType ? (selectedAdminType === 'community_admin' ? '社区管理员' : '系统管理员') : '请选择' }}</span>
+                    <span class="dropdown-arrow">{{ showAdminDropdown ? '▲' : '▼' }}</span>
+                  </div>
+                  <div v-if="showAdminDropdown" class="dropdown-menu">
+                    <div 
+                      v-for="adminType in adminTypes" 
+                      :key="adminType.value"
+                      class="dropdown-item"
+                      :class="{ 'item-selected': selectedAdminType === adminType.value }"
+                      @click.stop="selectAdminType(adminType.value)"
+                    >
+                      {{ adminType.label }}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -496,28 +517,86 @@ onMounted(() => {
   border-color: rgba(244, 143, 177, 0.3);
 }
 
-.role-option input[type="radio"]:checked + .role-indicator {
+.role-option.role-selected {
+  border-color: var(--primary-color);
+  background: rgba(245, 166, 35, 0.1);
+}
+
+.role-option .role-indicator.indicator-checked {
+  background: var(--primary-gradient);
+  border-color: var(--primary-color);
   transform: scale(1);
 }
 
-.role-option input[type="radio"]:checked ~ .role-label {
+.role-option .role-label {
+  font-weight: normal;
+}
+
+.role-option.role-selected .role-label {
   font-weight: 600;
+  color: var(--primary-color);
 }
 
-.role-primary input[type="radio"]:checked ~ .role-label {
-  color: var(--primary-dark);
+.admin-dropdown {
+  width: 100%;
+  margin-top: 0.75rem;
+  position: relative;
 }
 
-.role-success input[type="radio"]:checked ~ .role-label {
-  color: var(--secondary-dark);
+.dropdown-trigger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  transition: all 0.2s ease;
 }
 
-.role-info input[type="radio"]:checked ~ .role-label {
-  color: var(--sky-blue-dark);
+.dropdown-trigger:hover {
+  border-color: var(--primary-light);
 }
 
-.role-warning input[type="radio"]:checked ~ .role-label {
-  color: var(--warm-pink-dark);
+.dropdown-arrow {
+  font-size: 0.7rem;
+  color: var(--text-light);
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 0.25rem;
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  z-index: 10;
+  overflow: hidden;
+}
+
+.dropdown-item {
+  padding: 0.625rem 0.75rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dropdown-item:hover {
+  background: rgba(245, 166, 35, 0.1);
+  color: var(--primary-color);
+}
+
+.dropdown-item.item-selected {
+  background: rgba(245, 166, 35, 0.15);
+  color: var(--primary-color);
+  font-weight: 600;
 }
 
 .role-radio {
@@ -531,11 +610,7 @@ onMounted(() => {
   border-radius: 50%;
   transition: all 0.25s ease;
   transform: scale(0.85);
-}
-
-.role-option input[type="radio"]:checked + .role-indicator {
-  background: var(--primary-gradient);
-  border-color: var(--primary-color);
+  flex-shrink: 0;
 }
 
 .role-label {

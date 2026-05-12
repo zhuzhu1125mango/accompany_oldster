@@ -29,4 +29,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT COUNT(u) FROM User u WHERE :role MEMBER OF u.roles")
     Long countByRole(@Param("role") String roleName);
+
+    @Query("SELECT u FROM User u JOIN u.roles r WHERE r.name = 'companion' AND u.status = 1")
+    List<User> findAllCompanions();
+
+    @Query("SELECT u FROM User u LEFT JOIN FETCH u.roles")
+    List<User> findAllWithRoles();
+
+    @Query("SELECT u FROM User u LEFT JOIN FETCH u.roles WHERE u.id = :id")
+    Optional<User> findByIdWithRoles(@Param("id") Long id);
 }

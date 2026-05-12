@@ -144,7 +144,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useMessageStore } from '../store/message'
-import { api } from '../store/user'
+import api from '../utils/api'
 
 const messageStore = useMessageStore()
 

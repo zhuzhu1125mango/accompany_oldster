@@ -67,7 +67,7 @@ public class FeedbackController {
     }
 
     @PutMapping("/{id}/reply")
-    @PreAuthorize("hasAnyRole('社区管理员', '系统管理员')")
+    @PreAuthorize("hasAnyRole('community_admin', 'system_admin')")
     public ResponseEntity<?> replyFeedback(@PathVariable Long id, @RequestBody Map<String, String> request) {
         logger.info("回复反馈请求，ID: {}", id);
         try {
@@ -83,7 +83,7 @@ public class FeedbackController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('社区管理员', '系统管理员')")
+    @PreAuthorize("hasAnyRole('community_admin', 'system_admin')")
     public ResponseEntity<?> deleteFeedback(@PathVariable Long id) {
         logger.info("删除反馈请求，ID: {}", id);
         try {
@@ -133,7 +133,7 @@ public class FeedbackController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('社区管理员', '系统管理员')")
+    @PreAuthorize("hasAnyRole('community_admin', 'system_admin')")
     public ResponseEntity<?> getAllFeedbacks() {
         logger.info("获取所有反馈列表请求");
         try {
@@ -148,7 +148,7 @@ public class FeedbackController {
     }
 
     @GetMapping("/status/{status}")
-    @PreAuthorize("hasAnyRole('社区管理员', '系统管理员')")
+    @PreAuthorize("hasAnyRole('community_admin', 'system_admin')")
     public ResponseEntity<?> getFeedbacksByStatus(@PathVariable Integer status) {
         logger.info("根据状态获取反馈列表请求，状态: {}", status);
         try {

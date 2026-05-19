@@ -60,7 +60,8 @@ Thumbs.db
 
 # Database
 *.db
-*.sql
+# SQL files in resources are needed for database initialization
+!**/src/main/resources/db/*.sql
 
 # Environment variables
 .env

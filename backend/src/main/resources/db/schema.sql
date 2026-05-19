@@ -2,7 +2,7 @@
 -- 社区老人陪诊系统
 
 -- 角色表
-CREATE TABLE IF NOT EXISTS roles (
+CREATE TABLE roles (
     id INT PRIMARY KEY AUTO_INCREMENT,
     name VARCHAR(50) NOT NULL UNIQUE,
     description VARCHAR(255),
@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS roles (
 );
 
 -- 权限表
-CREATE TABLE IF NOT EXISTS permissions (
+CREATE TABLE permissions (
     id INT PRIMARY KEY AUTO_INCREMENT,
     name VARCHAR(50) NOT NULL UNIQUE,
     description VARCHAR(255),
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS permissions (
 );
 
 -- 角色权限关联表
-CREATE TABLE IF NOT EXISTS role_permissions (
+CREATE TABLE role_permissions (
     role_id INT NOT NULL,
     permission_id INT NOT NULL,
     PRIMARY KEY (role_id, permission_id),
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS role_permissions (
 );
 
 -- 用户表
-CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE users (
     id INT PRIMARY KEY AUTO_INCREMENT,
     username VARCHAR(50) NOT NULL UNIQUE,
     password VARCHAR(100) NOT NULL,
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- 用户角色关联表
-CREATE TABLE IF NOT EXISTS user_roles (
+CREATE TABLE user_roles (
     user_id INT NOT NULL,
     role_id INT NOT NULL,
     PRIMARY KEY (user_id, role_id),
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS user_roles (
 );
 
 -- 服务类型表
-CREATE TABLE IF NOT EXISTS service_types (
+CREATE TABLE service_types (
     id INT PRIMARY KEY AUTO_INCREMENT,
     name VARCHAR(50) NOT NULL UNIQUE,
     description VARCHAR(255),
@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS service_types (
 );
 
 -- 服务表（与 ServiceEntity 对齐）
-CREATE TABLE IF NOT EXISTS services (
+CREATE TABLE services (
     id INT PRIMARY KEY AUTO_INCREMENT,
     service_type_id INT NOT NULL,
     companion_id INT NOT NULL,
@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS services (
 ALTER TABLE services MODIFY COLUMN duration INT NOT NULL DEFAULT 60;
 
 -- 医院表
-CREATE TABLE IF NOT EXISTS hospitals (
+CREATE TABLE hospitals (
     id INT PRIMARY KEY AUTO_INCREMENT,
     name VARCHAR(100) NOT NULL,
     address VARCHAR(255),
@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS hospitals (
 );
 
 -- 订单状态表
-CREATE TABLE IF NOT EXISTS order_statuses (
+CREATE TABLE order_statuses (
     id INT PRIMARY KEY AUTO_INCREMENT,
     name VARCHAR(50) NOT NULL UNIQUE,
     description VARCHAR(255),
@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS order_statuses (
 );
 
 -- 订单表
-CREATE TABLE IF NOT EXISTS orders (
+CREATE TABLE orders (
     id INT PRIMARY KEY AUTO_INCREMENT,
     order_no VARCHAR(64) NOT NULL UNIQUE,
     service_id INT NOT NULL,
@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 
 -- 健康档案表
-CREATE TABLE IF NOT EXISTS health_records (
+CREATE TABLE health_records (
     id INT PRIMARY KEY AUTO_INCREMENT,
     user_id INT NOT NULL,
     blood_type VARCHAR(10),
@@ -152,7 +152,7 @@ CREATE TABLE IF NOT EXISTS health_records (
 );
 
 -- 健康检查记录表
-CREATE TABLE IF NOT EXISTS health_check_records (
+CREATE TABLE health_check_records (
     id INT PRIMARY KEY AUTO_INCREMENT,
     health_record_id INT NOT NULL,
     check_date DATE NOT NULL,
@@ -165,7 +165,7 @@ CREATE TABLE IF NOT EXISTS health_check_records (
 );
 
 -- 评价表
-CREATE TABLE IF NOT EXISTS evaluations (
+CREATE TABLE evaluations (
     id INT PRIMARY KEY AUTO_INCREMENT,
     order_id INT NOT NULL,
     user_id INT NOT NULL,
@@ -180,7 +180,7 @@ CREATE TABLE IF NOT EXISTS evaluations (
 );
 
 -- 反馈表
-CREATE TABLE IF NOT EXISTS feedbacks (
+CREATE TABLE feedbacks (
     id INT PRIMARY KEY AUTO_INCREMENT,
     user_id INT NOT NULL,
     type VARCHAR(50) NOT NULL,
@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS feedbacks (
 );
 
 -- 登录日志表
-CREATE TABLE IF NOT EXISTS login_logs (
+CREATE TABLE login_logs (
     id INT PRIMARY KEY AUTO_INCREMENT,
     username VARCHAR(50) NOT NULL,
     ip_address VARCHAR(50),
@@ -205,7 +205,7 @@ CREATE TABLE IF NOT EXISTS login_logs (
 );
 
 -- 通知表
-CREATE TABLE IF NOT EXISTS notifications (
+CREATE TABLE notifications (
     id INT PRIMARY KEY AUTO_INCREMENT,
     user_id INT NOT NULL,
     type VARCHAR(50) NOT NULL,
@@ -220,7 +220,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 
 -- 统计数据表
-CREATE TABLE IF NOT EXISTS statistics (
+CREATE TABLE statistics (
     id INT PRIMARY KEY AUTO_INCREMENT,
     type VARCHAR(50) NOT NULL,
     value DECIMAL(10, 2) NOT NULL,
@@ -230,7 +230,7 @@ CREATE TABLE IF NOT EXISTS statistics (
 );
 
 -- 报表表
-CREATE TABLE IF NOT EXISTS reports (
+CREATE TABLE reports (
     id INT PRIMARY KEY AUTO_INCREMENT,
     name VARCHAR(100) NOT NULL,
     type VARCHAR(50) NOT NULL,
@@ -242,6 +242,23 @@ CREATE TABLE IF NOT EXISTS reports (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE CASCADE
 );
+
+-- 轮播图表
+CREATE TABLE carousel (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    image_url VARCHAR(255) NOT NULL,
+    title VARCHAR(100) NOT NULL,
+    description VARCHAR(500),
+    link_url VARCHAR(255),
+    sort_order INT DEFAULT 0,
+    enabled BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 轮播图表索引
+CREATE INDEX idx_carousel_enabled ON carousel(enabled);
+CREATE INDEX idx_carousel_sort_order ON carousel(sort_order);
 
 -- 角色基础数据（幂等插入）
 INSERT INTO roles (name, description)
@@ -323,38 +340,38 @@ SELECT '已取消', '订单已取消' WHERE NOT EXISTS (SELECT 1 FROM order_stat
 
 -- 创建索引以优化查询性能
 -- 用户表索引
-CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
-CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);
-CREATE INDEX IF NOT EXISTS idx_users_status ON users(status);
+CREATE INDEX idx_users_username ON users(username);
+CREATE INDEX idx_users_phone ON users(phone);
+CREATE INDEX idx_users_status ON users(status);
 
 -- 订单表索引
-CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
-CREATE INDEX IF NOT EXISTS idx_orders_companion_id ON orders(companion_id);
-CREATE INDEX IF NOT EXISTS idx_orders_order_status_id ON orders(order_status_id);
-CREATE INDEX IF NOT EXISTS idx_orders_appointment_time ON orders(appointment_time);
+CREATE INDEX idx_orders_user_id ON orders(user_id);
+CREATE INDEX idx_orders_companion_id ON orders(companion_id);
+CREATE INDEX idx_orders_order_status_id ON orders(order_status_id);
+CREATE INDEX idx_orders_appointment_time ON orders(appointment_time);
 
 -- 健康档案表索引
-CREATE INDEX IF NOT EXISTS idx_health_records_user_id ON health_records(user_id);
+CREATE INDEX idx_health_records_user_id ON health_records(user_id);
 
 -- 服务表索引
-CREATE INDEX IF NOT EXISTS idx_services_service_type_id ON services(service_type_id);
-CREATE INDEX IF NOT EXISTS idx_services_companion_id ON services(companion_id);
-CREATE INDEX IF NOT EXISTS idx_services_status ON services(status);
+CREATE INDEX idx_services_service_type_id ON services(service_type_id);
+CREATE INDEX idx_services_companion_id ON services(companion_id);
+CREATE INDEX idx_services_status ON services(status);
 
 -- 评价表索引
-CREATE INDEX IF NOT EXISTS idx_evaluations_order_id ON evaluations(order_id);
-CREATE INDEX IF NOT EXISTS idx_evaluations_user_id ON evaluations(user_id);
+CREATE INDEX idx_evaluations_order_id ON evaluations(order_id);
+CREATE INDEX idx_evaluations_user_id ON evaluations(user_id);
 
 -- 通知表索引
-CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
-CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications(is_read);
+CREATE INDEX idx_notifications_user_id ON notifications(user_id);
+CREATE INDEX idx_notifications_is_read ON notifications(is_read);
 
 -- 反馈表索引
-CREATE INDEX IF NOT EXISTS idx_feedbacks_user_id ON feedbacks(user_id);
-CREATE INDEX IF NOT EXISTS idx_feedbacks_status ON feedbacks(status);
+CREATE INDEX idx_feedbacks_user_id ON feedbacks(user_id);
+CREATE INDEX idx_feedbacks_status ON feedbacks(status);
 
 -- 积分记录表
-CREATE TABLE IF NOT EXISTS points_records (
+CREATE TABLE points_records (
     id INT PRIMARY KEY AUTO_INCREMENT,
     user_id INT NOT NULL,
     points_change INT NOT NULL,
@@ -367,9 +384,9 @@ CREATE TABLE IF NOT EXISTS points_records (
 );
 
 -- 积分记录表索引
-CREATE INDEX IF NOT EXISTS idx_points_records_user_id ON points_records(user_id);
-CREATE INDEX IF NOT EXISTS idx_points_records_created_at ON points_records(created_at);
+CREATE INDEX idx_points_records_user_id ON points_records(user_id);
+CREATE INDEX idx_points_records_created_at ON points_records(created_at);
 
 -- 登录日志表索引
-CREATE INDEX IF NOT EXISTS idx_login_logs_username ON login_logs(username);
-CREATE INDEX IF NOT EXISTS idx_login_logs_login_time ON login_logs(login_time);
+CREATE INDEX idx_login_logs_username ON login_logs(username);
+CREATE INDEX idx_login_logs_login_time ON login_logs(login_time);

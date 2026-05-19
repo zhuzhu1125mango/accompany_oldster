@@ -103,27 +103,11 @@ const router = createRouter({
   routes
 })
 
-/**
- * 【安全修复】从 JWT token payload 解码获取角色。
- * 不再信任 localStorage 的 userRole 字段（可被用户直接篡改），
- * 而是从后端签发的不可伪造 JWT payload 中读取真实角色。
- * 冲突位置：原 rolePermissions[localStorage.getItem('userRole')] 现改为 decodeRoleFromToken()。
- */
-function decodeRoleFromToken(token) {
-  if (!token) return null
+function getStoredUserInfo() {
   try {
-    // JWT payload 在第二段，用 Base64 解码（不含 signature 验签，仅用于前端展示）
-    const base64Url = token.split('.')[1]
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split('')
-        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-        .join('')
-    )
-    const payload = JSON.parse(jsonPayload)
-    return payload.role || null
-  } catch (e) {
+    return JSON.parse(localStorage.getItem('userInfo') || 'null')
+  } catch {
+    localStorage.removeItem('userInfo')
     return null
   }
 }
@@ -140,17 +124,13 @@ const rolePermissions = {
 const publicPages = ['/login', '/register']
 
 router.beforeEach((to, from, next) => {
-  const token = localStorage.getItem('token')
-  // 【安全修复】从 token 解码获取角色，而非从 localStorage 读取（后者可被用户直接篡改）
-  const userRole = decodeRoleFromToken(token)
+  const userInfo = getStoredUserInfo()
+  const userRole = userInfo?.role
   const authRequired = !publicPages.includes(to.path)
 
-  if (authRequired && !token) {
+  if (authRequired && !userInfo) {
     next('/login')
-  } else if (authRequired && token && !userRole) {
-    // token 存在但解码失败，清除无效 token
-    localStorage.removeItem('token')
-    localStorage.removeItem('userRole')
+  } else if (authRequired && userInfo && !userRole) {
     next('/login')
   } else if (authRequired && userRole) {
     const allowedRoutes = rolePermissions[userRole] || []
@@ -165,7 +145,6 @@ router.beforeEach((to, from, next) => {
     if (isAllowed) {
       next()
     } else {
-      // 无权限访问，重定向到首页
       next('/')
     }
   } else {

@@ -11,7 +11,7 @@ export const useServiceStore = defineStore('service', {
   }),
   
   getters: {
-    getServiceById: (state) => (id) => {
+    findServiceById: (state) => (id) => {
       return state.services.find(s => s.id === id)
     },
     

@@ -1,5 +1,7 @@
 package com.example.backend.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -18,6 +20,7 @@ public class Notification {
 
     @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonIgnore
     private User user;
 
     @Column(name = "type", nullable = false)
@@ -30,6 +33,7 @@ public class Notification {
     private String message;
 
     @Column(name = "is_read", nullable = false)
+    @JsonProperty("isRead")
     private Boolean isRead = false;
 
     @Column(name = "related_id")

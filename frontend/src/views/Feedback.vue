@@ -45,7 +45,11 @@
 
       <!-- 反馈列表 -->
       <div class="feedback-list">
-        <div v-if="feedbacks.length === 0" class="empty-state">
+        <div v-if="isLoading" class="loading-state">
+          <div class="loading-spinner"></div>
+          <p>加载中...</p>
+        </div>
+        <div v-else-if="feedbacks.length === 0" class="empty-state">
           <p>暂无反馈记录</p>
         </div>
         <div v-else>
@@ -87,17 +91,29 @@ const messageStore = useMessageStore()
 const feedbacks = ref([])
 const showCreateForm = ref(false)
 const loading = ref(false)
+const isLoading = ref(false)
 const newFeedback = ref({
   type: '',
   content: ''
 })
 
 const fetchFeedbacks = async () => {
+  isLoading.value = true
   try {
     const response = await api.get('/feedbacks/my')
-    feedbacks.value = response.data
+    const result = response.data
+    if (Array.isArray(result)) {
+      feedbacks.value = result
+    } else if (result && Array.isArray(result.data)) {
+      feedbacks.value = result.data
+    } else {
+      feedbacks.value = []
+    }
   } catch (error) {
     messageStore.error('获取反馈列表失败')
+    feedbacks.value = []
+  } finally {
+    isLoading.value = false
   }
 }
 
@@ -248,6 +264,28 @@ onMounted(() => {
 
 .feedback-list {
   margin-top: 2rem;
+}
+
+.loading-state {
+  text-align: center;
+  padding: 3rem;
+  color: var(--text-secondary);
+}
+
+.loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid var(--border-color);
+  border-top-color: var(--primary-color);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 1rem;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .empty-state {

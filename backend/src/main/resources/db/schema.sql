@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS order_statuses (
 -- 订单表
 CREATE TABLE IF NOT EXISTS orders (
     id INT PRIMARY KEY AUTO_INCREMENT,
+    order_no VARCHAR(64) NOT NULL UNIQUE,
     service_id INT NOT NULL,
     user_id INT NOT NULL,
     companion_id INT,
@@ -125,6 +126,7 @@ CREATE TABLE IF NOT EXISTS orders (
     cancel_time DATETIME,
     cancel_reason TEXT,
     notes TEXT,
+    version BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE,
@@ -241,29 +243,45 @@ CREATE TABLE IF NOT EXISTS reports (
     FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- 角色基础数据（少量枚举型数据）
-INSERT INTO roles (name, description) VALUES
-('elderly_user', '老年用户角色'),
-('companion', '提供陪诊服务的人员'),
-('community_admin', '社区管理角色'),
-('system_admin', '系统最高权限管理员，不可注册');
+-- 角色基础数据（幂等插入）
+INSERT INTO roles (name, description)
+SELECT 'elderly_user', '老年用户角色' WHERE NOT EXISTS (SELECT 1 FROM roles WHERE name = 'elderly_user');
+INSERT INTO roles (name, description)
+SELECT 'companion', '提供陪诊服务的人员' WHERE NOT EXISTS (SELECT 1 FROM roles WHERE name = 'companion');
+INSERT INTO roles (name, description)
+SELECT 'community_admin', '社区管理角色' WHERE NOT EXISTS (SELECT 1 FROM roles WHERE name = 'community_admin');
+INSERT INTO roles (name, description)
+SELECT 'system_admin', '系统最高权限管理员，不可注册' WHERE NOT EXISTS (SELECT 1 FROM roles WHERE name = 'system_admin');
 
--- 权限基础数据
-INSERT INTO permissions (name, description) VALUES
-('user:read', '读取用户信息'),
-('user:write', '修改用户信息'),
-('service:read', '读取服务信息'),
-('service:write', '发布/修改服务'),
-('order:read', '读取订单信息'),
-('order:write', '创建/修改订单'),
-('health:read', '读取健康档案'),
-('health:write', '修改健康档案'),
-('evaluation:read', '读取评价信息'),
-('evaluation:write', '提交评价'),
-('feedback:read', '读取反馈信息'),
-('feedback:write', '提交反馈'),
-('admin:read', '读取管理信息'),
-('admin:write', '修改管理信息');
+-- 权限基础数据（幂等插入）
+INSERT INTO permissions (name, description)
+SELECT 'user:read', '读取用户信息' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'user:read');
+INSERT INTO permissions (name, description)
+SELECT 'user:write', '修改用户信息' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'user:write');
+INSERT INTO permissions (name, description)
+SELECT 'service:read', '读取服务信息' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'service:read');
+INSERT INTO permissions (name, description)
+SELECT 'service:write', '发布/修改服务' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'service:write');
+INSERT INTO permissions (name, description)
+SELECT 'order:read', '读取订单信息' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'order:read');
+INSERT INTO permissions (name, description)
+SELECT 'order:write', '创建/修改订单' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'order:write');
+INSERT INTO permissions (name, description)
+SELECT 'health:read', '读取健康档案' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'health:read');
+INSERT INTO permissions (name, description)
+SELECT 'health:write', '修改健康档案' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'health:write');
+INSERT INTO permissions (name, description)
+SELECT 'evaluation:read', '读取评价信息' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'evaluation:read');
+INSERT INTO permissions (name, description)
+SELECT 'evaluation:write', '提交评价' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'evaluation:write');
+INSERT INTO permissions (name, description)
+SELECT 'feedback:read', '读取反馈信息' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'feedback:read');
+INSERT INTO permissions (name, description)
+SELECT 'feedback:write', '提交反馈' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'feedback:write');
+INSERT INTO permissions (name, description)
+SELECT 'admin:read', '读取管理信息' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'admin:read');
+INSERT INTO permissions (name, description)
+SELECT 'admin:write', '修改管理信息' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE name = 'admin:write');
 
 -- 角色权限关联 - 老人用户
 INSERT INTO role_permissions (role_id, permission_id) VALUES
@@ -281,20 +299,27 @@ INSERT INTO role_permissions (role_id, permission_id) VALUES
 INSERT INTO role_permissions (role_id, permission_id) VALUES
 (4, 1), (4, 2), (4, 3), (4, 4), (4, 5), (4, 6), (4, 7), (4, 8), (4, 9), (4, 10), (4, 11), (4, 12), (4, 13), (4, 14);
 
--- 服务类型
-INSERT INTO service_types (name, description) VALUES
-('常规陪诊', '普通医院陪诊服务'),
-('专科陪诊', '特定专科陪诊服务'),
-('急诊陪诊', '紧急情况下的陪诊服务'),
-('长期护理', '长期健康护理服务');
+-- 服务类型（幂等插入）
+INSERT INTO service_types (name, description)
+SELECT '常规陪诊', '普通医院陪诊服务' WHERE NOT EXISTS (SELECT 1 FROM service_types WHERE name = '常规陪诊');
+INSERT INTO service_types (name, description)
+SELECT '专科陪诊', '特定专科陪诊服务' WHERE NOT EXISTS (SELECT 1 FROM service_types WHERE name = '专科陪诊');
+INSERT INTO service_types (name, description)
+SELECT '急诊陪诊', '紧急情况下的陪诊服务' WHERE NOT EXISTS (SELECT 1 FROM service_types WHERE name = '急诊陪诊');
+INSERT INTO service_types (name, description)
+SELECT '长期护理', '长期健康护理服务' WHERE NOT EXISTS (SELECT 1 FROM service_types WHERE name = '长期护理');
 
--- 订单状态
-INSERT INTO order_statuses (name, description) VALUES
-('待确认', '订单已创建，等待确认'),
-('待服务', '订单已确认，等待服务'),
-('服务中', '陪诊服务进行中'),
-('已完成', '陪诊服务已完成'),
-('已取消', '订单已取消');
+-- 订单状态（幂等插入）
+INSERT INTO order_statuses (name, description)
+SELECT '待确认', '订单已创建，等待确认' WHERE NOT EXISTS (SELECT 1 FROM order_statuses WHERE name = '待确认');
+INSERT INTO order_statuses (name, description)
+SELECT '待服务', '订单已确认，等待服务' WHERE NOT EXISTS (SELECT 1 FROM order_statuses WHERE name = '待服务');
+INSERT INTO order_statuses (name, description)
+SELECT '服务中', '陪诊服务进行中' WHERE NOT EXISTS (SELECT 1 FROM order_statuses WHERE name = '服务中');
+INSERT INTO order_statuses (name, description)
+SELECT '已完成', '陪诊服务已完成' WHERE NOT EXISTS (SELECT 1 FROM order_statuses WHERE name = '已完成');
+INSERT INTO order_statuses (name, description)
+SELECT '已取消', '订单已取消' WHERE NOT EXISTS (SELECT 1 FROM order_statuses WHERE name = '已取消');
 
 -- 创建索引以优化查询性能
 -- 用户表索引

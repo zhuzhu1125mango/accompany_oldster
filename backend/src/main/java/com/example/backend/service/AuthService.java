@@ -130,7 +130,7 @@ public class AuthService {
 
             // 检查密码
             boolean passwordMatch = passwordEncoder.matches(loginDTO.getPassword(), user.getPassword());
-            logger.info("密码验证结果: {}, 输入密码: {}, 存储的密码长度: {}", passwordMatch, loginDTO.getPassword(), user.getPassword() != null ? user.getPassword().length() : 0);
+            logger.info("登录校验完成，username={}, success={}", username, passwordMatch);
             
             if (!passwordMatch) {
                 errorMessage = "用户名或密码错误";
@@ -182,7 +182,7 @@ public class AuthService {
             throw new LoginException(errorMessage);
         } finally {
             // 记录登录日志
-            recordLoginLog(username, ipAddress, userAgent, success, errorMessage);
+            recordLoginLog(username, ipAddress, userAgent, success, errorMessage, user);
 
             // 如果登录失败，检查是否需要锁定账户
             if (!success) {
@@ -216,9 +216,10 @@ public class AuthService {
         }
     }
 
-    private void recordLoginLog(String username, String ipAddress, String userAgent, boolean success, String errorMessage) {
+    private void recordLoginLog(String username, String ipAddress, String userAgent, boolean success, String errorMessage, User user) {
         LoginLog loginLog = new LoginLog();
         loginLog.setUsername(username);
+        loginLog.setUser(user);
         loginLog.setIpAddress(ipAddress);
         loginLog.setUserAgent(userAgent);
         loginLog.setSuccess(success);

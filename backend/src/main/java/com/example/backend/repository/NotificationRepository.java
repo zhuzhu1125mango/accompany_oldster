@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
@@ -26,6 +27,12 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying
     @Query("UPDATE Notification n SET n.isRead = true WHERE n.id = :id")
     int markAsReadById(@Param("id") Long id);
+
+    @Modifying
+    @Query("UPDATE Notification n SET n.isRead = true WHERE n.id = :id AND n.user.id = :userId")
+    int markAsReadByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
+
+    Optional<Notification> findByIdAndUserId(Long id, Long userId);
 
     List<Notification> findByUserIdOrderByCreatedAtDesc(Long userId);
 }

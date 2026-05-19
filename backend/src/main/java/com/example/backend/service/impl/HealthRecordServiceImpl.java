@@ -14,8 +14,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class HealthRecordServiceImpl implements HealthRecordService {
 
     private static final Logger logger = LoggerFactory.getLogger(HealthRecordServiceImpl.class);
@@ -81,6 +83,13 @@ public class HealthRecordServiceImpl implements HealthRecordService {
     }
 
     @Override
+    public HealthRecord getHealthRecordById(Long id) {
+        logger.info("根据ID获取健康档案: {}", id);
+        return healthRecordRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("健康档案不存在"));
+    }
+
+    @Override
     public HealthCheckRecord addHealthCheckRecord(HealthCheckRecordDTO healthCheckRecordDTO) {
         logger.info("添加健康检查记录: 健康档案ID {}", healthCheckRecordDTO.getHealthRecordId());
         try {
@@ -131,5 +140,12 @@ public class HealthRecordServiceImpl implements HealthRecordService {
             logger.error("删除健康检查记录失败: {}", e.getMessage());
             throw new RuntimeException("删除健康检查记录失败: " + e.getMessage());
         }
+    }
+
+    @Override
+    public HealthCheckRecord getHealthCheckRecordById(Long id) {
+        logger.info("根据ID获取健康检查记录: {}", id);
+        return healthCheckRecordRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("健康检查记录不存在"));
     }
 }

@@ -38,4 +38,16 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT u FROM User u LEFT JOIN FETCH u.roles WHERE u.id = :id")
     Optional<User> findByIdWithRoles(@Param("id") Long id);
+
+    @Query("SELECT u FROM User u JOIN u.roles r WHERE r.name = 'community_admin' AND u.status = 1")
+    List<User> findAllCommunityAdmins();
+
+    @Query("SELECT u FROM User u JOIN u.roles r WHERE r.name = 'system_admin' AND u.status = 1")
+    List<User> findAllSystemAdmins();
+
+    @Query("SELECT u FROM User u JOIN u.roles r WHERE (r.name = 'community_admin' OR r.name = 'system_admin') AND u.status = 1")
+    List<User> findAllAdmins();
+
+    @Query("SELECT u FROM User u JOIN u.roles r WHERE r.name = 'companion' AND u.status = 1")
+    List<User> findAvailableCompanions();
 }

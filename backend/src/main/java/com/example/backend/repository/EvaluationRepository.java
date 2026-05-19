@@ -20,9 +20,9 @@ public interface EvaluationRepository extends JpaRepository<Evaluation, Long> {
     @Query("SELECT e.rating, COUNT(*) FROM Evaluation e GROUP BY e.rating")
     List<Object[]> countByRating();
 
-    /**
-     * 【性能修复】按陪诊员统计评分分布，用于派单策略计算好评率。
-     */
     @Query("SELECT e.rating, COUNT(*) FROM Evaluation e WHERE e.providerId = :providerId GROUP BY e.rating")
     List<Object[]> countByProviderId(@Param("providerId") Long providerId);
+
+    @Query("SELECT e.providerId, AVG(e.rating) FROM Evaluation e WHERE e.providerId IN :providerIds GROUP BY e.providerId")
+    List<Object[]> findAverageRatingByProviderIds(@Param("providerIds") List<Long> providerIds);
 }

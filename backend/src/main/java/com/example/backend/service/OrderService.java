@@ -10,8 +10,10 @@ public interface OrderService {
     Order createOrder(OrderCreateDTO orderCreateDTO, Long userId);
     // 批量创建订单
     List<Order> createOrders(List<OrderCreateDTO> orderCreateDTOs, Long userId);
-    // 确认订单（代替支付）
-    Order confirmOrder(Long id);
+    // 确认订单（陪诊员接单）
+    Order confirmOrder(Long orderId, Long companionId);
+    // 拒单（陪诊员拒绝订单）
+    Order rejectOrder(Long orderId);
     // 开始服务
     Order startService(Long id);
     // 完成服务
@@ -28,4 +30,12 @@ public interface OrderService {
     List<Order> getCompanionOrders(Long companionId);
     // 获取所有订单
     List<Order> getAllOrders();
+    // 获取待接单的订单列表（供陪诊员抢单）
+    List<Order> getOrdersPendingCompanion();
+
+    // 根据用户ID和状态获取订单
+    List<Order> getUserOrdersByStatus(Long userId, Long statusId);
+
+    // 根据陪诊员ID和状态获取订单
+    List<Order> getCompanionOrdersByStatus(Long companionId, Long statusId);
 }

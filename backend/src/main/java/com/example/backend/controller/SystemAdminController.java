@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/system-admin")
-@PreAuthorize("hasAnyRole('system_admin', 'community_admin')")
+@PreAuthorize("hasAnyAuthority('system_admin', 'community_admin')")
 public class SystemAdminController {
 
     private static final Logger logger = LoggerFactory.getLogger(SystemAdminController.class);

@@ -13,4 +13,5 @@ public interface FeedbackService {
     List<Feedback> getUserFeedbacks(Long userId);
     List<Feedback> getAllFeedbacks();
     List<Feedback> getFeedbacksByStatus(Integer status);
+    Long getUnrepliedCountByUserId(Long userId);
 }

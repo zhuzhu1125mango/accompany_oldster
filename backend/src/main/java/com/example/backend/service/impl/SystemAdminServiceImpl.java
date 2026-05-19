@@ -4,6 +4,7 @@ import com.example.backend.entity.*;
 import com.example.backend.exception.BusinessException;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.repository.*;
+import com.example.backend.service.NotificationService;
 import com.example.backend.service.PointsService;
 import com.example.backend.service.SystemAdminService;
 import org.slf4j.Logger;
@@ -34,6 +35,7 @@ public class SystemAdminServiceImpl implements SystemAdminService {
     private final FeedbackRepository feedbackRepository;
     private final EvaluationRepository evaluationRepository;
     private final PointsService pointsService;
+    private final NotificationService notificationService;
 
     private static final Set<Integer> VALID_USER_STATUSES = Set.of(0, 1);
     private static final Set<Integer> VALID_SERVICE_STATUSES = Set.of(0, 1);
@@ -48,7 +50,8 @@ public class SystemAdminServiceImpl implements SystemAdminService {
                                    LoginLogRepository loginLogRepository,
                                    FeedbackRepository feedbackRepository,
                                    EvaluationRepository evaluationRepository,
-                                   PointsService pointsService) {
+                                   PointsService pointsService,
+                                   NotificationService notificationService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.serviceTypeRepository = serviceTypeRepository;
@@ -59,6 +62,7 @@ public class SystemAdminServiceImpl implements SystemAdminService {
         this.feedbackRepository = feedbackRepository;
         this.evaluationRepository = evaluationRepository;
         this.pointsService = pointsService;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -76,7 +80,7 @@ public class SystemAdminServiceImpl implements SystemAdminService {
         Long inProgressOrders = orderRepository.countByOrderStatusId(2L);
         Long completedOrders = orderRepository.countByOrderStatusId(4L);
 
-        Long pendingFeedbacks = (long) feedbackRepository.findByStatus(0).size();
+        Long pendingFeedbacks = feedbackRepository.countByStatus(0);
 
         Long totalServices = serviceRepository.count();
         Long totalServiceTypes = serviceTypeRepository.count();
@@ -441,6 +445,7 @@ public class SystemAdminServiceImpl implements SystemAdminService {
         order.setOrderStatus(orderStatus);
         updateOrderTimeFields(order, orderStatus.getName());
         Order savedOrder = orderRepository.save(order);
+        notifyOrderParticipants(savedOrder, orderStatus.getName());
 
         if ("已完成".equals(orderStatus.getName()) && !"已完成".equals(oldStatusName)) {
             if (savedOrder.getCompanion() != null) {
@@ -463,6 +468,26 @@ public class SystemAdminServiceImpl implements SystemAdminService {
             case "已取消":
                 order.setCancelTime(LocalDateTime.now());
                 break;
+        }
+    }
+
+    private void notifyOrderParticipants(Order order, String statusName) {
+        notificationService.createOrderNotification(
+                order.getUser(),
+                "elderly_user",
+                statusName,
+                order.getId(),
+                order.getOrderNo()
+        );
+
+        if (order.getCompanion() != null) {
+            notificationService.createOrderNotification(
+                    order.getCompanion(),
+                    "companion",
+                    statusName,
+                    order.getId(),
+                    order.getOrderNo()
+            );
         }
     }
 

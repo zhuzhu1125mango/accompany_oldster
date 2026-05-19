@@ -1,13 +1,26 @@
 import axios from 'axios'
 import { useMessageStore } from '../store/message'
+import { getTokenFromCookie } from './auth'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json'
-  }
+  },
+  withCredentials: true
 })
+
+api.interceptors.request.use(
+  config => {
+    const token = getTokenFromCookie()
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
+  },
+  error => Promise.reject(error)
+)
 
 const publicPaths = [
   '/auth/login',
@@ -18,36 +31,12 @@ const publicPaths = [
   '/hospitals'
 ]
 
-api.interceptors.request.use(config => {
-  const token = localStorage.getItem('token')
-  const isPublicPath = publicPaths.some(path => {
-    if (path === config.url) {
-      return true
-    }
-    if (path.endsWith('/') && config.url.startsWith(path)) {
-      return true
-    }
-    if (!path.endsWith('/') && config.url === path) {
-      return true
-    }
-    return false
-  })
-  
-  if (token && !isPublicPath) {
-    config.headers.Authorization = `Bearer ${token}`
-  }
-  return config
-})
-
 api.interceptors.response.use(
   response => response,
   error => {
     const messageStore = useMessageStore()
 
     if (error.response?.status === 401) {
-      localStorage.removeItem('token')
-      localStorage.removeItem('userRole')
-      localStorage.removeItem('userInfo')
       window.location.href = '/login'
       messageStore.error('登录已过期，请重新登录')
     } else if (error.response?.data) {

@@ -9,11 +9,12 @@ export const useOrderStore = defineStore('order', {
     error: null
   }),
   actions: {
-    async fetchOrders() {
+    async fetchOrders(status = null) {
       this.loading = true
       this.error = null
       try {
-        const response = await api.get('/orders')
+        const params = status !== null ? { status } : {}
+        const response = await api.get('/orders', { params })
         this.orders = Array.isArray(response.data) ? response.data : []
       } catch (error) {
         this.error = error.response?.data?.error || '获取订单列表失败'
@@ -76,6 +77,26 @@ export const useOrderStore = defineStore('order', {
         return response.data
       } catch (error) {
         this.error = error.response?.data?.error || '确认订单失败'
+        throw error
+      } finally {
+        this.loading = false
+      }
+    },
+    async rejectOrder(id) {
+      this.loading = true
+      this.error = null
+      try {
+        const response = await api.put(`/orders/${id}/reject`)
+        const index = this.orders.findIndex(order => order.id === id)
+        if (index !== -1) {
+          this.orders[index] = response.data
+        }
+        if (this.currentOrder?.id === id) {
+          this.currentOrder = response.data
+        }
+        return response.data
+      } catch (error) {
+        this.error = error.response?.data?.error || '拒单失败'
         throw error
       } finally {
         this.loading = false

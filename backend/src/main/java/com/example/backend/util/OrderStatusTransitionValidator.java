@@ -17,11 +17,18 @@ public class OrderStatusTransitionValidator {
     private static boolean isValidTransition(OrderStatusEnum currentStatus, OrderStatusEnum targetStatus) {
         switch (currentStatus) {
             case PENDING_CONFIRMATION:
-                return targetStatus == OrderStatusEnum.PENDING_SERVICE || targetStatus == OrderStatusEnum.CANCELLED;
+                return targetStatus == OrderStatusEnum.PENDING_COMPANION || 
+                       targetStatus == OrderStatusEnum.PENDING_SERVICE || 
+                       targetStatus == OrderStatusEnum.CANCELLED;
+            case PENDING_COMPANION:
+                return targetStatus == OrderStatusEnum.PENDING_SERVICE || 
+                       targetStatus == OrderStatusEnum.CANCELLED;
             case PENDING_SERVICE:
-                return targetStatus == OrderStatusEnum.IN_SERVICE || targetStatus == OrderStatusEnum.CANCELLED;
+                return targetStatus == OrderStatusEnum.IN_SERVICE || 
+                       targetStatus == OrderStatusEnum.CANCELLED;
             case IN_SERVICE:
-                return targetStatus == OrderStatusEnum.COMPLETED || targetStatus == OrderStatusEnum.CANCELLED;
+                return targetStatus == OrderStatusEnum.COMPLETED || 
+                       targetStatus == OrderStatusEnum.CANCELLED;
             case COMPLETED:
             case CANCELLED:
                 return false;

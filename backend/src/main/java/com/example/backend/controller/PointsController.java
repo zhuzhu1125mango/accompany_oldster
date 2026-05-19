@@ -58,7 +58,7 @@ public class PointsController {
     }
 
     @GetMapping("/records/{userId}")
-    @PreAuthorize("hasAnyRole('system_admin', 'community_admin')")
+    @PreAuthorize("hasAnyAuthority('system_admin', 'community_admin')")
     public ResponseEntity<List<Map<String, Object>>> getUserPointsRecords(@PathVariable Long userId) {
         logger.info("Getting points records for user {}", userId);
         try {

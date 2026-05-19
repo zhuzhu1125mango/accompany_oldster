@@ -11,15 +11,24 @@ const userStore = useUserStore()
 const messageStore = useMessageStore()
 
 const currentRole = computed(() => userStore.userInfo?.role)
-const statusFilter = ref('all')
+const currentStatus = ref(1) // 默认待接单
 const selectedOrder = ref(null)
 const showDetailModal = ref(false)
 
 let pollInterval = null
 
+// 订单状态配置
+const statusTabs = [
+  { id: 1, label: '待接单' },
+  { id: 2, label: '待服务' },
+  { id: 3, label: '服务中' },
+  { id: 4, label: '已完成' },
+  { id: 5, label: '已取消' }
+]
+
 onMounted(async () => {
-  await fetchOrders()
-  pollInterval = setInterval(fetchOrders, 5000)
+  await fetchOrdersByStatus(currentStatus.value)
+  pollInterval = setInterval(() => fetchOrdersByStatus(currentStatus.value), 5000)
 })
 
 onUnmounted(() => {
@@ -28,28 +37,24 @@ onUnmounted(() => {
   }
 })
 
-const filteredOrders = computed(() => {
-  const orders = Array.isArray(orderStore.orders) ? orderStore.orders : []
-  if (statusFilter.value === 'all') {
-    return orders
-  }
-  return orders.filter(order => getOrderStatusByRole(order) === parseInt(statusFilter.value))
-})
-
-const fetchOrders = async () => {
+const fetchOrdersByStatus = async (statusId) => {
   try {
-    await orderStore.fetchOrders()
+    await orderStore.fetchOrders(statusId)
   } catch (err) {
     messageStore.error('获取订单列表失败')
   }
+}
+
+const handleStatusChange = async (statusId) => {
+  currentStatus.value = statusId
+  await fetchOrdersByStatus(statusId)
 }
 
 const confirmOrder = async (id) => {
   try {
     await orderStore.confirmOrder(id)
     messageStore.success('订单已确认')
-    // 刷新订单列表确保数据同步
-    await fetchOrders()
+    await fetchOrdersByStatus(currentStatus.value)
   } catch (error) {
     messageStore.error(orderStore.error || '操作失败，请稍后重试')
   }
@@ -59,8 +64,7 @@ const startService = async (id) => {
   try {
     await orderStore.startService(id)
     messageStore.success('服务已开始')
-    // 刷新订单列表确保数据同步
-    await fetchOrders()
+    await fetchOrdersByStatus(currentStatus.value)
   } catch (error) {
     messageStore.error(orderStore.error || '操作失败，请稍后重试')
   }
@@ -70,8 +74,7 @@ const completeOrder = async (id) => {
   try {
     await orderStore.completeOrder(id)
     messageStore.success('服务已完成，陪诊员积分已增加')
-    // 刷新订单列表确保数据同步
-    await fetchOrders()
+    await fetchOrdersByStatus(currentStatus.value)
   } catch (error) {
     messageStore.error(orderStore.error || '操作失败，请稍后重试')
   }
@@ -82,10 +85,21 @@ const cancelOrder = async (id) => {
     try {
       await orderStore.cancelOrder(id)
       messageStore.success('订单已取消')
-      // 刷新订单列表确保数据同步
-      await fetchOrders()
+      await fetchOrdersByStatus(currentStatus.value)
     } catch (error) {
       messageStore.error(orderStore.error || '操作失败，请稍后重试')
+    }
+  }
+}
+
+const rejectOrder = async (id) => {
+  if (confirm('确定要拒绝这个订单吗？')) {
+    try {
+      await orderStore.rejectOrder(id)
+      messageStore.success('拒单成功')
+      await fetchOrdersByStatus(currentStatus.value)
+    } catch (error) {
+      messageStore.error(orderStore.error || '拒单失败，请稍后重试')
     }
   }
 }
@@ -93,6 +107,7 @@ const cancelOrder = async (id) => {
 const getOrderStatusText = (status) => {
   const statusMap = {
     1: '待确认',
+    6: '待接单',
     2: '待服务',
     3: '服务中',
     4: '已完成',
@@ -104,6 +119,7 @@ const getOrderStatusText = (status) => {
 const getOrderStatusClass = (status) => {
   const classMap = {
     1: 'status-pending',
+    6: 'status-waiting-companion',
     2: 'status-paid',
     3: 'status-processing',
     4: 'status-completed',
@@ -132,14 +148,7 @@ const closeDetailModal = () => {
   selectedOrder.value = null
 }
 
-const statusOptions = [
-  { value: 'all', label: '全部' },
-  { value: '1', label: '待确认' },
-  { value: '2', label: '待服务' },
-  { value: '3', label: '服务中' },
-  { value: '4', label: '已完成' },
-  { value: '5', label: '已取消' }
-]
+const orders = computed(() => Array.isArray(orderStore.orders) ? orderStore.orders : [])
 </script>
 
 <template>
@@ -147,28 +156,30 @@ const statusOptions = [
     <div class="container">
       <div class="page-header">
         <h1>我的订单</h1>
-        <button @click="fetchOrders" class="btn btn-secondary btn-sm refresh-btn" :disabled="orderStore.loading">
+        <button @click="fetchOrdersByStatus(currentStatus)" class="btn btn-secondary btn-sm refresh-btn" :disabled="orderStore.loading">
           {{ orderStore.loading ? '刷新中...' : '刷新' }}
         </button>
       </div>
       
-      <div class="filter-section">
-        <select v-model="statusFilter" class="filter-select">
-          <option v-for="option in statusOptions" :key="option.value" :value="option.value">
-            {{ option.label }}
-          </option>
-        </select>
-        <div class="filter-stats">
-          <span>共 {{ filteredOrders.length }} 条订单</span>
+      <!-- 分类标签 -->
+      <div class="status-tabs">
+        <div 
+          v-for="tab in statusTabs" 
+          :key="tab.id" 
+          class="status-tab"
+          :class="{ active: currentStatus === tab.id }"
+          @click="handleStatusChange(tab.id)"
+        >
+          {{ tab.label }}
         </div>
       </div>
       
       <div class="orders-list" v-if="!orderStore.loading">
-        <div v-for="order in filteredOrders" :key="order.id" class="order-card" @click="openOrderDetail(order)">
+        <div v-for="order in orders" :key="order.id" class="order-card" @click="openOrderDetail(order)">
           <div class="order-header">
             <div class="order-title">
               <h3>订单号：{{ order.orderNo }}</h3>
-              <span class="order-date">{{ new Date(order.createdAt).toLocaleDateString('zh-CN') }}</span>
+              <span class="order-date">{{ new Date(order.createdAt).toLocaleDateString('zh-CN') }} {{ new Date(order.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) }}</span>
             </div>
             <span :class="['order-status', getOrderStatusClass(getOrderStatusByRole(order))]">
               {{ getOrderStatusText(getOrderStatusByRole(order)) }}
@@ -181,19 +192,29 @@ const statusOptions = [
                 <span class="info-icon">🏥</span>
                 <span>{{ order.service?.name }}</span>
               </div>
+              <div class="info-item">
+                <span class="info-icon">📅</span>
+                <span>{{ order.appointmentTime ? new Date(order.appointmentTime).toLocaleString('zh-CN') : '-' }}</span>
+              </div>
+            </div>
+            <div class="info-row">
+              <div class="info-item" v-if="order.hospital">
+                <span class="info-icon">📍</span>
+                <span>{{ order.hospital.name }}</span>
+              </div>
               <div class="info-item price-item">
-                <span class="price">¥{{ order.totalAmount }}</span>
+                <span class="price">¥{{ order.totalAmount || order.amount }}</span>
               </div>
             </div>
           </div>
           
           <div class="order-actions">
             <button 
-              v-if="getOrderStatusByRole(order) === 1" 
+              v-if="getOrderStatusByRole(order) === 6 || getOrderStatusByRole(order) === 1" 
               @click.stop="confirmOrder(order.id)" 
               class="btn btn-primary"
             >
-              确认订单
+              {{ getOrderStatusByRole(order) === 6 ? '接单' : '确认订单' }}
             </button>
             <button 
               v-if="getOrderStatusByRole(order) === 1" 
@@ -210,6 +231,13 @@ const statusOptions = [
               开始服务
             </button>
             <button 
+              v-else-if="getOrderStatusByRole(order) === 2" 
+              @click.stop="rejectOrder(order.id)" 
+              class="btn btn-warning"
+            >
+              拒单
+            </button>
+            <button 
               v-else-if="getOrderStatusByRole(order) === 3" 
               @click.stop="completeOrder(order.id)" 
               class="btn btn-success"
@@ -217,7 +245,6 @@ const statusOptions = [
               完成服务
             </button>
             <button 
-              v-if="getOrderStatusByRole(order) !== 5" 
               @click.stop="openOrderDetail(order)" 
               class="btn btn-outline"
             >
@@ -225,9 +252,9 @@ const statusOptions = [
             </button>
           </div>
         </div>
-        <div v-if="filteredOrders.length === 0" class="no-orders">
+        <div v-if="orders.length === 0" class="no-orders">
           <div class="no-orders-icon">📋</div>
-          <p>暂无订单</p>
+          <p>暂无{{ statusTabs.find(t => t.id === currentStatus)?.label }}订单</p>
         </div>
       </div>
       <div v-else class="loading">
@@ -361,7 +388,7 @@ const statusOptions = [
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
 }
 
 .page-header h1 {
@@ -375,34 +402,38 @@ const statusOptions = [
   font-size: 0.9rem;
 }
 
-.filter-section {
+/* 状态标签样式 */
+.status-tabs {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  gap: 0.5rem;
   margin-bottom: 1.5rem;
-  padding: 1rem 1.5rem;
   background-color: white;
-  border-radius: 8px;
+  padding: 0.5rem;
+  border-radius: 12px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
-.filter-select {
-  padding: 0.5rem 1rem;
-  border: 2px solid #e2e8f0;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  color: #2c3e50;
+.status-tab {
+  flex: 1;
+  padding: 0.75rem 1rem;
+  text-align: center;
+  border-radius: 8px;
   cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #64748b;
+  transition: all 0.3s ease;
+  user-select: none;
 }
 
-.filter-select:focus {
-  outline: none;
-  border-color: #667eea;
+.status-tab:hover {
+  background-color: #f1f5f9;
 }
 
-.filter-stats {
-  color: #8898aa;
-  font-size: 0.9rem;
+.status-tab.active {
+  background-color: #667eea;
+  color: white;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
 }
 
 .orders-list {
@@ -455,6 +486,11 @@ const statusOptions = [
 .status-pending {
   background-color: #fff3cd;
   color: #856404;
+}
+
+.status-waiting-companion {
+  background-color: #f3e8ff;
+  color: #7c3aed;
 }
 
 .status-paid {
@@ -558,6 +594,17 @@ const statusOptions = [
   background-color: #c82333;
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
+}
+
+.btn-warning {
+  background-color: #ffc107;
+  color: #212529;
+}
+
+.btn-warning:hover {
+  background-color: #e6b000;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(255, 193, 7, 0.3);
 }
 
 .btn-outline {

@@ -13,7 +13,7 @@ export const useHealthRecordStore = defineStore('healthRecord', {
       this.loading = true
       this.error = null
       try {
-        const response = await api.get(`/health-records/user/${userId}`)
+        const response = await api.get('/health-records/me')
         this.healthRecord = response.data
         this.healthCheckRecords = response.data.healthCheckRecords || []
         return response.data

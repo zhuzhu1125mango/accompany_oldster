@@ -1,65 +1,80 @@
 package com.example.backend.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.HexFormat;
 
-/**
- * Token 黑名单服务。
- * 用于记录已失效的 token（JWT 无状态，无法主动撤销，依赖此服务做补偿）。
- * 记录格式：token 的唯一标识（jti）或 hash → 过期时间戳。
- * 用途：用户登出、修改密码后，使旧 token 失效。
- *
- * 【安全修复】TokenController 在刷新 token 前检查黑名单，防止已登出/改密用户的旧 token 仍可使用。
- *
- * 注意：此为内存实现，适合单机场景。生产环境建议使用 Redis 存储。
- */
 @Service
 public class TokenBlacklistService {
 
-    /**
-     * 黑名单集合：token hash → 过期时间戳（秒）。
-     * ConcurrentHashMap 保证并发安全。
-     */
-    private final Set<String> blacklist = ConcurrentHashMap.newKeySet();
+    private static final Logger logger = LoggerFactory.getLogger(TokenBlacklistService.class);
 
-    /**
-     * 将指定 token 加入黑名单。
-     * @param token JWT token（不包含 "Bearer " 前缀）
-     * @param expirationTimestampSeconds token 的原始过期时间戳（秒），用于自动清理
-     */
-    public void blacklistToken(String token, long expirationTimestampSeconds) {
+    private static final String BLACKLIST_KEY_PREFIX = "jwt:blacklist:";
+
+    private final RedisTemplate<String, Object> redisTemplate;
+
+    @Autowired
+    public TokenBlacklistService(RedisTemplate<String, Object> redisTemplate) {
+        this.redisTemplate = redisTemplate;
+    }
+
+    public void blacklistToken(String token, Instant expiresAt) {
         String tokenHash = hashToken(token);
-        blacklist.add(tokenHash);
-        // 调度清理（简化实现：下次检查时移除已过期条目）
-        cleanupExpired();
+        String key = BLACKLIST_KEY_PREFIX + tokenHash;
+
+        Duration ttl = Duration.between(Instant.now(), expiresAt);
+        if (ttl.isNegative()) {
+            ttl = Duration.ZERO;
+        }
+
+        try {
+            redisTemplate.opsForValue().set(key, "1", ttl);
+            logger.info("Token added to blacklist with TTL {} seconds", ttl.getSeconds());
+        } catch (DataAccessException e) {
+            logger.error("Redis unavailable while blacklisting token", e);
+            throw new IllegalStateException("Unable to access token blacklist store", e);
+        }
     }
 
-    /**
-     * 检查指定 token 是否在黑名单中。
-     * @param token JWT token（不包含 "Bearer " 前缀）
-     * @return true=在黑名单中（已失效），false=不在黑名单（有效）
-     */
     public boolean isBlacklisted(String token) {
-        if (token == null) return false;
-        return blacklist.contains(hashToken(token));
+        if (token == null) {
+            return false;
+        }
+
+        String tokenHash = hashToken(token);
+        String key = BLACKLIST_KEY_PREFIX + tokenHash;
+
+        try {
+            return Boolean.TRUE.equals(redisTemplate.hasKey(key));
+        } catch (DataAccessException e) {
+            // Degrade gracefully in development when Redis is temporarily unavailable.
+            logger.warn("Redis unavailable during blacklist check, allowing token temporarily", e);
+            return false;
+        }
     }
 
-    /**
-     * 清理已过期的黑名单条目，避免内存无限增长。
-     */
-    private void cleanupExpired() {
-        long now = Instant.now().getEpochSecond();
-        // 此处简化处理，生产环境可使用定时任务或 Redis TTL
-    }
-
-    /**
-     * 对 token 做 SHA-256 hash，避免在内存中存储完整 token（安全性 + 节省内存）。
-     */
     private String hashToken(String token) {
-        if (token == null) return "";
-        return String.valueOf(token.hashCode());
+        if (token == null) {
+            return "";
+        }
+
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            logger.error("SHA-256 algorithm not found", e);
+            return String.valueOf(token.hashCode());
+        }
     }
 }

@@ -60,10 +60,21 @@ INSERT INTO evaluations (order_id, user_id, provider_id, rating, comment) VALUES
 (4, 2, 3, 4, '服务态度很好，就是等待时间有点长。'),
 (5, 2, 3, 5, '急诊陪诊响应很快，陪诊员很专业，关键时刻帮了大忙！');
 
--- 通知测试数据
-INSERT INTO notifications (user_id, type, title, message, is_read, created_at) VALUES
-(2, 'order', '订单已提交', '您的订单 ORD20240125001 已提交，等待陪诊员确认', false, '2024-01-25 09:00:00'),
-(2, 'order', '订单已确认', '您的订单 ORD20240120001 已确认，等待服务开始', true, '2024-01-20 10:30:00'),
-(2, 'system', '系统通知', '欢迎使用陪诊服务系统，如有问题请联系客服', false, '2024-01-15 08:00:00'),
-(3, 'order', '新订单待接单', '您有新的陪诊订单 ORD20240125001 需要处理，请尽快确认', false, '2024-01-25 09:01:00'),
-(3, 'order', '订单已取消', '订单 ORD20240115001 已取消', true, '2024-01-15 21:00:00');
+-- 轮播图测试数据
+INSERT INTO carousel (image_url, title, description, link_url, sort_order, enabled) VALUES
+('/carousels/carousel1.jpg', '专业陪诊服务', '为老年人提供专业、贴心的陪诊服务，让就医更加安心、便捷', '/services', 1, true),
+('/carousels/carousel2.jpg', '关爱老人健康', '关注老年人健康，让生活更美好', '/services', 2, true),
+('/carousels/carousel3.jpg', '优质医疗资源', '连接优质医疗资源，守护老人健康', '/hospitals', 3, true),
+('/carousels/carousel4.jpg', '全程贴心陪伴', '从挂号到取药，全程专业陪伴', '/services', 4, true);
+
+-- 测试通知数据（使用 elderly1 的 id=2）
+INSERT INTO notifications (user_id, type, title, message, is_read, related_id, related_type) VALUES
+(2, 'order', '订单已确认', '您的订单 ORD20240110001 已被陪诊员确认，等待服务开始', false, 1, 'order'),
+(2, 'order', '服务已开始', '陪诊员已开始为您的订单 ORD20240110001 提供服务', false, 1, 'order'),
+(2, 'order', '服务已完成', '您的订单 ORD20240110001 已完成，感谢您的使用', false, 1, 'order'),
+(2, 'system', '系统更新通知', '系统已完成升级，新增了健康档案功能', false, null, 'system');
+
+-- 陪诊员通知（使用 companion1 的 id=3）
+INSERT INTO notifications (user_id, type, title, message, is_read, related_id, related_type) VALUES
+(3, 'order', '新订单待接单', '您有新的陪诊订单 ORD20240110002 需要处理，请尽快确认', false, 2, 'order'),
+(3, 'order', '订单已确认', '您已确认订单 ORD20240110002，请按时开始服务', false, 2, 'order');

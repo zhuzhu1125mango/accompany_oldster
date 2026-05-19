@@ -9,6 +9,10 @@ import com.example.backend.repository.UserRepository;
 import com.example.backend.service.AuthService;
 import com.example.backend.service.TokenBlacklistService;
 import com.example.backend.util.JwtUtil;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,8 +24,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,26 +77,36 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody UserLoginDTO loginDTO, HttpServletRequest request) {
+    public ResponseEntity<?> login(@Valid @RequestBody UserLoginDTO loginDTO,
+                                   HttpServletRequest request,
+                                   HttpServletResponse response) {
         logger.info("收到用户登录请求: {}, 角色: {}", loginDTO.getUsername(), loginDTO.getRole());
         try {
             String token = authService.login(loginDTO, request);
             User user = userRepository.findByUsernameWithRoles(loginDTO.getUsername())
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
-            Map<String, Object> response = new HashMap<>();
-            response.put("token", token);
+
+            Cookie jwtCookie = new Cookie("JWT-TOKEN", token);
+            jwtCookie.setHttpOnly(true);
+            jwtCookie.setSecure(false);
+            jwtCookie.setPath("/");
+            jwtCookie.setMaxAge((int) Duration.ofHours(1).getSeconds());
+            applySameSite(jwtCookie, "Lax");
+            response.addCookie(jwtCookie);
+
+            Map<String, Object> responseBody = new HashMap<>();
             Map<String, Object> userMap = new HashMap<>();
             userMap.put("id", user.getId());
             userMap.put("username", user.getUsername());
             userMap.put("email", user.getEmail());
             userMap.put("phone", user.getPhone());
             String roleName = user.getRoles().stream().findFirst().map(r -> r.getName()).orElse("");
-            userMap.put("role", mapRoleNameToChinese(roleName));
+            userMap.put("role", roleName);
             userMap.put("points", user.getPoints());
             userMap.put("createdAt", user.getCreatedAt() != null ? user.getCreatedAt().toString() : null);
-            response.put("user", userMap);
+            responseBody.put("user", userMap);
             logger.info("用户登录请求处理成功: {}, 角色: {}", loginDTO.getUsername(), loginDTO.getRole());
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(responseBody);
         } catch (LoginException e) {
             logger.error("用户登录请求处理失败: {}", e.getMessage());
             Map<String, String> error = new HashMap<>();
@@ -126,7 +140,7 @@ public class AuthController {
             response.put("address", user.getAddress());
             response.put("age", user.getAge());
             response.put("gender", user.getGender());
-            response.put("role", mapRoleNameToChinese(roleName));
+            response.put("role", roleName);
             response.put("points", user.getPoints());
             response.put("createdAt", user.getCreatedAt());
 
@@ -147,7 +161,7 @@ public class AuthController {
             String username = auth.getName();
             User user = userRepository.findByUsernameWithRoles(username)
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
-            
+
             if (profileData.containsKey("username")) {
                 user.setUsername(profileData.get("username"));
             }
@@ -157,7 +171,7 @@ public class AuthController {
             if (profileData.containsKey("phone")) {
                 user.setPhone(profileData.get("phone"));
             }
-            
+
             userRepository.save(user);
 
             String roleName = user.getRoles().stream().findFirst().map(r -> r.getName()).orElse("");
@@ -166,7 +180,7 @@ public class AuthController {
             response.put("username", user.getUsername());
             response.put("email", user.getEmail());
             response.put("phone", user.getPhone());
-            response.put("role", mapRoleNameToChinese(roleName));
+            response.put("role", roleName);
             response.put("points", user.getPoints());
             response.put("createdAt", user.getCreatedAt());
 
@@ -188,19 +202,19 @@ public class AuthController {
             String username = auth.getName();
             User user = userRepository.findByUsernameWithRoles(username)
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
-            
+
             String oldPassword = passwordData.get("oldPassword");
             String newPassword = passwordData.get("newPassword");
-            
+
             if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
                 Map<String, String> error = new HashMap<>();
                 error.put("error", "原密码不正确");
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
             }
-            
+
             user.setPassword(passwordEncoder.encode(newPassword));
             userRepository.save(user);
-            
+
             Map<String, String> response = new HashMap<>();
             response.put("message", "密码修改成功");
             return ResponseEntity.ok(response);
@@ -237,26 +251,48 @@ public class AuthController {
         }
     }
 
-    /**
-     * 【安全修复】用户登出接口，将当前 token 加入黑名单。
-     * 配合 TokenController 的黑名单检查，登出后旧 token 无法刷新。
-     */
     @PostMapping("/logout")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<?> logout(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+    public ResponseEntity<?> logout(@RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+                                    HttpServletRequest request,
+                                    HttpServletResponse response) {
         logger.info("用户登出");
         try {
+            String token = null;
+
             if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-                String token = authorizationHeader.replace("Bearer ", "");
-                // 获取 token 过期时间并加入黑名单
+                token = authorizationHeader.replace("Bearer ", "");
+            }
+
+            if (token == null) {
+                Cookie[] cookies = request.getCookies();
+                if (cookies != null) {
+                    for (Cookie cookie : cookies) {
+                        if ("JWT-TOKEN".equals(cookie.getName())) {
+                            token = cookie.getValue();
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (token != null && !token.isEmpty()) {
                 try {
-                    long expiration = jwtUtil.extractClaims(token).getExpiration().getTime() / 1000;
-                    tokenBlacklistService.blacklistToken(token, expiration);
+                    Instant expiresAt = jwtUtil.extractClaims(token).getExpiration().toInstant();
+                    tokenBlacklistService.blacklistToken(token, expiresAt);
                 } catch (Exception ex) {
                     logger.warn("登出时处理 token 失败: {}", ex.getMessage());
                 }
             }
-            // 清除 SecurityContext
+
+            Cookie jwtCookie = new Cookie("JWT-TOKEN", "");
+            jwtCookie.setHttpOnly(true);
+            jwtCookie.setSecure(false);
+            jwtCookie.setPath("/");
+            jwtCookie.setMaxAge(0);
+            applySameSite(jwtCookie, "Lax");
+            response.addCookie(jwtCookie);
+
             SecurityContextHolder.clearContext();
             return ResponseEntity.ok(Map.of("message", "登出成功"));
         } catch (Exception e) {
@@ -273,5 +309,14 @@ public class AuthController {
             case "companion" -> "陪诊员";
             default -> roleName;
         };
+    }
+
+    private void applySameSite(Cookie cookie, String sameSite) {
+        try {
+            java.lang.reflect.Method setSameSiteMethod = Cookie.class.getMethod("setSameSite", String.class);
+            setSameSiteMethod.invoke(cookie, sameSite);
+        } catch (Exception e) {
+            logger.debug("Cookie.setSameSite not supported, skipping");
+        }
     }
 }

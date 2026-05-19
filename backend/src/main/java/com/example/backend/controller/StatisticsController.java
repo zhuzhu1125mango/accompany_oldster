@@ -15,7 +15,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/statistics")
-@PreAuthorize("hasAnyRole('community_admin', 'system_admin')")
+@PreAuthorize("hasAnyAuthority('community_admin', 'system_admin')")
 public class StatisticsController {
 
     private static final Logger logger = LoggerFactory.getLogger(StatisticsController.class);

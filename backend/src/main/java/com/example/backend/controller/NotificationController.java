@@ -68,7 +68,7 @@ public class NotificationController {
         if (user == null) {
             return ResponseEntity.badRequest().build();
         }
-        boolean success = notificationService.markAsRead(id);
+        boolean success = notificationService.markAsRead(id, user.getId());
         Map<String, Boolean> result = new HashMap<>();
         result.put("success", success);
         return ResponseEntity.ok(result);
@@ -90,7 +90,11 @@ public class NotificationController {
     @DeleteMapping("/{id}")
     @Transactional
     public ResponseEntity<Map<String, Boolean>> deleteNotification(@PathVariable Long id, Authentication authentication) {
-        boolean success = notificationService.deleteNotification(id);
+        User user = getCurrentUser(authentication);
+        if (user == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        boolean success = notificationService.deleteNotification(id, user.getId());
         Map<String, Boolean> result = new HashMap<>();
         result.put("success", success);
         return ResponseEntity.ok(result);

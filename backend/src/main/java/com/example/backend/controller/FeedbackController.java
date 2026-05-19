@@ -7,7 +7,6 @@ import com.example.backend.service.FeedbackService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -35,131 +34,88 @@ public class FeedbackController {
 
     @PostMapping
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<?> createFeedback(@RequestBody Feedback feedback) {
+    public ResponseEntity<Feedback> createFeedback(@RequestBody Feedback feedback) {
         logger.info("创建反馈请求");
-        try {
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            String username = auth.getName();
-            Long userId = getUserIdFromUsername(username);
-            Feedback createdFeedback = feedbackService.createFeedback(feedback, userId);
-            return ResponseEntity.ok(createdFeedback);
-        } catch (Exception e) {
-            logger.error("创建反馈失败: {}", e.getMessage());
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
-        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String username = auth.getName();
+        Long userId = getUserIdFromUsername(username);
+        Feedback createdFeedback = feedbackService.createFeedback(feedback, userId);
+        return ResponseEntity.ok(createdFeedback);
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<?> updateFeedback(@PathVariable Long id, @RequestBody Feedback feedback) {
+    public ResponseEntity<Feedback> updateFeedback(@PathVariable Long id, @RequestBody Feedback feedback) {
         logger.info("更新反馈请求，ID: {}", id);
-        try {
-            Feedback updatedFeedback = feedbackService.updateFeedback(id, feedback);
-            return ResponseEntity.ok(updatedFeedback);
-        } catch (Exception e) {
-            logger.error("更新反馈失败: {}", e.getMessage());
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
-        }
+        Feedback updatedFeedback = feedbackService.updateFeedback(id, feedback);
+        return ResponseEntity.ok(updatedFeedback);
     }
 
     @PutMapping("/{id}/reply")
-    @PreAuthorize("hasAnyRole('community_admin', 'system_admin')")
-    public ResponseEntity<?> replyFeedback(@PathVariable Long id, @RequestBody Map<String, String> request) {
+    @PreAuthorize("hasAnyAuthority('community_admin', 'system_admin')")
+    public ResponseEntity<Feedback> replyFeedback(@PathVariable Long id, @RequestBody Map<String, String> request) {
         logger.info("回复反馈请求，ID: {}", id);
-        try {
-            String reply = request.get("reply");
-            Feedback feedback = feedbackService.replyFeedback(id, reply);
-            return ResponseEntity.ok(feedback);
-        } catch (Exception e) {
-            logger.error("回复反馈失败: {}", e.getMessage());
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
-        }
+        String reply = request.get("reply");
+        Feedback feedback = feedbackService.replyFeedback(id, reply);
+        return ResponseEntity.ok(feedback);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('community_admin', 'system_admin')")
-    public ResponseEntity<?> deleteFeedback(@PathVariable Long id) {
+    @PreAuthorize("hasAnyAuthority('community_admin', 'system_admin')")
+    public ResponseEntity<Map<String, String>> deleteFeedback(@PathVariable Long id) {
         logger.info("删除反馈请求，ID: {}", id);
-        try {
-            feedbackService.deleteFeedback(id);
-            Map<String, String> response = new HashMap<>();
-            response.put("message", "删除成功");
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            logger.error("删除反馈失败: {}", e.getMessage());
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
-        }
+        feedbackService.deleteFeedback(id);
+        Map<String, String> response = new HashMap<>();
+        response.put("message", "删除成功");
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<?> getFeedbackById(@PathVariable Long id) {
+    public ResponseEntity<Feedback> getFeedbackById(@PathVariable Long id) {
         logger.info("获取反馈详情请求，ID: {}", id);
-        try {
-            Feedback feedback = feedbackService.getFeedbackById(id);
-            return ResponseEntity.ok(feedback);
-        } catch (Exception e) {
-            logger.error("获取反馈详情失败: {}", e.getMessage());
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
-        }
+        Feedback feedback = feedbackService.getFeedbackById(id);
+        return ResponseEntity.ok(feedback);
     }
 
     @GetMapping("/my")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<?> getMyFeedbacks() {
+    public ResponseEntity<List<Feedback>> getMyFeedbacks() {
         logger.info("获取我的反馈列表请求");
-        try {
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            String username = auth.getName();
-            Long userId = getUserIdFromUsername(username);
-            List<Feedback> feedbacks = feedbackService.getUserFeedbacks(userId);
-            return ResponseEntity.ok(feedbacks);
-        } catch (Exception e) {
-            logger.error("获取我的反馈列表失败: {}", e.getMessage());
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
-        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String username = auth.getName();
+        Long userId = getUserIdFromUsername(username);
+        List<Feedback> feedbacks = feedbackService.getUserFeedbacks(userId);
+        return ResponseEntity.ok(feedbacks);
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('community_admin', 'system_admin')")
-    public ResponseEntity<?> getAllFeedbacks() {
+    @PreAuthorize("hasAnyAuthority('community_admin', 'system_admin')")
+    public ResponseEntity<List<Feedback>> getAllFeedbacks() {
         logger.info("获取所有反馈列表请求");
-        try {
-            List<Feedback> feedbacks = feedbackService.getAllFeedbacks();
-            return ResponseEntity.ok(feedbacks);
-        } catch (Exception e) {
-            logger.error("获取所有反馈列表失败: {}", e.getMessage());
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
-        }
+        List<Feedback> feedbacks = feedbackService.getAllFeedbacks();
+        return ResponseEntity.ok(feedbacks);
     }
 
     @GetMapping("/status/{status}")
-    @PreAuthorize("hasAnyRole('community_admin', 'system_admin')")
-    public ResponseEntity<?> getFeedbacksByStatus(@PathVariable Integer status) {
+    @PreAuthorize("hasAnyAuthority('community_admin', 'system_admin')")
+    public ResponseEntity<List<Feedback>> getFeedbacksByStatus(@PathVariable Integer status) {
         logger.info("根据状态获取反馈列表请求，状态: {}", status);
-        try {
-            List<Feedback> feedbacks = feedbackService.getFeedbacksByStatus(status);
-            return ResponseEntity.ok(feedbacks);
-        } catch (Exception e) {
-            logger.error("根据状态获取反馈列表失败: {}", e.getMessage());
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
-        }
+        List<Feedback> feedbacks = feedbackService.getFeedbacksByStatus(status);
+        return ResponseEntity.ok(feedbacks);
+    }
+
+    @GetMapping("/unread-count")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Map<String, Long>> getUnrepliedCount() {
+        logger.info("获取未回复反馈数量请求");
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String username = auth.getName();
+        Long userId = getUserIdFromUsername(username);
+        Long count = feedbackService.getUnrepliedCountByUserId(userId);
+        Map<String, Long> response = new HashMap<>();
+        response.put("count", count);
+        return ResponseEntity.ok(response);
     }
 
     private Long getUserIdFromUsername(String username) {

@@ -17,17 +17,20 @@ import java.util.Optional;
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
     Order findByOrderNo(String orderNo);
-    
+
     @Query("SELECT o FROM Order o LEFT JOIN FETCH o.user LEFT JOIN FETCH o.companion LEFT JOIN FETCH o.service s LEFT JOIN FETCH s.serviceType LEFT JOIN FETCH o.orderStatus WHERE o.user = :user")
     List<Order> findByUserWithDetails(@Param("user") User user);
-    
+
     @Query("SELECT o FROM Order o LEFT JOIN FETCH o.user LEFT JOIN FETCH o.companion LEFT JOIN FETCH o.service s LEFT JOIN FETCH s.serviceType LEFT JOIN FETCH o.orderStatus WHERE o.companion = :companion")
     List<Order> findByCompanionWithDetails(@Param("companion") User companion);
-    
+
     List<Order> findByOrderStatus(OrderStatus orderStatus);
-    
-    @Query("SELECT o FROM Order o LEFT JOIN FETCH o.orderStatus WHERE o.user = :user AND o.orderStatus = :orderStatus")
+
+    @Query("SELECT o FROM Order o LEFT JOIN FETCH o.user LEFT JOIN FETCH o.companion LEFT JOIN FETCH o.service s LEFT JOIN FETCH s.serviceType LEFT JOIN FETCH o.orderStatus LEFT JOIN FETCH o.hospital WHERE o.user = :user AND o.orderStatus = :orderStatus")
     List<Order> findByUserAndOrderStatus(@Param("user") User user, @Param("orderStatus") OrderStatus orderStatus);
+
+    @Query("SELECT o FROM Order o LEFT JOIN FETCH o.user LEFT JOIN FETCH o.companion LEFT JOIN FETCH o.service s LEFT JOIN FETCH s.serviceType LEFT JOIN FETCH o.orderStatus LEFT JOIN FETCH o.hospital WHERE o.companion = :companion AND o.orderStatus = :orderStatus")
+    List<Order> findByCompanionAndOrderStatus(@Param("companion") User companion, @Param("orderStatus") OrderStatus orderStatus);
 
     @Query("SELECT COUNT(o) FROM Order o")
     Long countTotalOrders();
@@ -64,4 +67,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @Query("SELECT o FROM Order o LEFT JOIN FETCH o.orderStatus WHERE o.orderNo = :orderNo")
     Optional<Order> findByOrderNoWithDetails(@Param("orderNo") String orderNo);
+
+    @Query("SELECT o.companion.id, COUNT(o) FROM Order o WHERE o.companion.id IN :companionIds AND o.orderStatus.name NOT IN :excludeStatuses GROUP BY o.companion.id")
+    List<Object[]> findIncompleteOrderCountByCompanionIds(
+            @Param("companionIds") List<Long> companionIds,
+            @Param("excludeStatuses") List<String> excludeStatuses);
 }

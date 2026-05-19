@@ -3,15 +3,21 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../store/user'
 import { useServiceStore } from '../store/service'
+import { useCarouselStore } from '../store/carousel'
+import Carousel from '../components/Carousel.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
 const serviceStore = useServiceStore()
+const carouselStore = useCarouselStore()
 
 const featuredServices = ref([])
 
 onMounted(async () => {
-  await serviceStore.loadServices()
+  await Promise.all([
+    serviceStore.loadServices(),
+    carouselStore.fetchCarousels()
+  ])
   featuredServices.value = serviceStore.services.slice(0, 6)
 })
 
@@ -56,6 +62,12 @@ const goToEvaluations = () => {
       </div>
       
       <div class="container hero-container">
+        <Carousel 
+          :carousels="carouselStore.carousels" 
+          :loading="carouselStore.loading"
+          @navigate="(url) => router.push(url)" 
+        />
+        
         <div class="hero-content">
           <div class="hero-icon">💝</div>
           <h1 class="hero-title">社区老人陪诊系统</h1>
@@ -311,6 +323,7 @@ const goToEvaluations = () => {
   position: relative;
   z-index: 1;
   text-align: center;
+  padding-bottom: 2rem;
 }
 
 .hero-content {

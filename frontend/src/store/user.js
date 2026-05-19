@@ -4,12 +4,11 @@ import api from '../utils/api'
 export const useUserStore = defineStore('user', {
   state: () => ({
     userInfo: JSON.parse(localStorage.getItem('userInfo') || 'null'),
-    token: localStorage.getItem('token') || null,
     loading: false,
     error: null
   }),
   getters: {
-    isLoggedIn: (state) => !!state.token,
+    isLoggedIn: (state) => !!state.userInfo,
     userRole: (state) => state.userInfo?.role
   },
   actions: {
@@ -17,14 +16,11 @@ export const useUserStore = defineStore('user', {
       this.loading = true
       this.error = null
       try {
-        const response = await api.post('/auth/login', { username, password, role })
-        const { token, user } = response.data
-        this.token = token
+        const response = await api.post('/auth/login', { username, password, role }, { withCredentials: true })
+        const { user } = response.data
         this.userInfo = user
-        localStorage.setItem('token', token)
-        localStorage.setItem('userRole', user.role)
         localStorage.setItem('userInfo', JSON.stringify(user))
-        return token
+        return user
       } catch (error) {
         this.error = error.response?.data?.error || '登录失败'
         throw error
@@ -47,7 +43,7 @@ export const useUserStore = defineStore('user', {
     },
     async refreshUserInfo() {
       try {
-        const response = await api.get('/auth/profile')
+        const response = await api.get('/auth/profile', { withCredentials: true })
         this.userInfo = response.data
         localStorage.setItem('userInfo', JSON.stringify(response.data))
         return response.data
@@ -57,11 +53,20 @@ export const useUserStore = defineStore('user', {
       }
     },
     logout() {
-      this.token = null
       this.userInfo = null
-      localStorage.removeItem('token')
-      localStorage.removeItem('userRole')
       localStorage.removeItem('userInfo')
+      api.post('/auth/logout', {}, { withCredentials: true }).catch(() => {})
+    },
+    initFromStorage() {
+      const stored = localStorage.getItem('userInfo')
+      if (stored) {
+        try {
+          this.userInfo = JSON.parse(stored)
+        } catch (e) {
+          localStorage.removeItem('userInfo')
+          this.userInfo = null
+        }
+      }
     }
   }
 })

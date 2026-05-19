@@ -79,12 +79,15 @@ const unreadCount = computed(() => {
 })
 
 const fetchNotifications = async () => {
+  loading.value = true
   try {
     const response = await api.get('/notifications')
     notifications.value = Array.isArray(response.data) ? response.data : []
   } catch (error) {
     console.error('获取通知列表失败:', error)
-    // 不显示错误消息，避免用户打扰
+    messageStore.error('获取通知列表失败，请稍后重试')
+  } finally {
+    loading.value = false
   }
 }
 

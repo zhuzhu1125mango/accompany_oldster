@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute, RouterLink } from 'vue-router'
 import { useUserStore } from './store/user'
 import { useMessageStore } from './store/message'
@@ -33,16 +33,10 @@ function decodeRoleFromToken(token) {
 }
 
 const userRole = computed(() => {
-  const token = localStorage.getItem('token')
-  const roleFromToken = decodeRoleFromToken(token)
-  if (roleFromToken) {
-    return roleFromToken
-  }
   if (userStore.userInfo?.role) {
     return userStore.userInfo.role
   }
-  const storedRole = localStorage.getItem('userRole')
-  return storedRole || null
+  return null
 })
 
 const isElderly = computed(() => userRole.value === ROLES.ELDERLY_USER || userRole.value === '老人用户')
@@ -53,11 +47,12 @@ const isAdmin = computed(() => isCommunityAdmin.value || isSystemAdmin.value)
 
 const userPoints = computed(() => userStore.userInfo?.points || 0)
 const unreadNotificationCount = ref(0)
+const unreadFeedbackCount = ref(0)
 const isMobileMenuOpen = ref(false)
 
 const visibleNavigationItems = computed(() => {
   if (!isLoggedIn.value || !userRole.value) return []
-  
+
   return Object.entries(NAVIGATION_ITEMS)
     .filter(([key, item]) => item.roles.includes(userRole.value))
     .map(([key, item]) => ({ ...item, key }))
@@ -69,12 +64,24 @@ const isAuthPage = computed(() => {
 })
 
 const fetchUnreadCount = async () => {
-  if (!userStore.isLoggedIn) return
+  if (!userStore.isLoggedIn || !userRole.value) {
+    unreadNotificationCount.value = 0
+    unreadFeedbackCount.value = 0
+    return
+  }
+
   try {
-    const response = await api.get('/notifications/unread-count')
-    unreadNotificationCount.value = response.data?.count || 0
+    const notificationResponse = await api.get('/notifications/unread-count')
+    unreadNotificationCount.value = notificationResponse.data?.count || 0
   } catch (error) {
     unreadNotificationCount.value = 0
+  }
+
+  try {
+    const feedbackResponse = await api.get('/feedbacks/unread-count')
+    unreadFeedbackCount.value = feedbackResponse.data?.count || 0
+  } catch (error) {
+    unreadFeedbackCount.value = 0
   }
 }
 
@@ -87,9 +94,20 @@ const toggleMobileMenu = () => {
   isMobileMenuOpen.value = !isMobileMenuOpen.value
 }
 
+let notificationTimer = null
+
 onMounted(() => {
-  fetchUnreadCount()
-  setInterval(fetchUnreadCount, 10000)
+  if (!isAuthPage.value) {
+    fetchUnreadCount()
+    notificationTimer = window.setInterval(fetchUnreadCount, 10000)
+  }
+})
+
+onUnmounted(() => {
+  if (notificationTimer) {
+    clearInterval(notificationTimer)
+    notificationTimer = null
+  }
 })
 </script>
 
@@ -107,7 +125,7 @@ onMounted(() => {
               <span class="toggle-icon">{{ isMobileMenuOpen ? '✕' : '☰' }}</span>
             </button>
           </div>
-          
+
           <div class="navbar-menu" :class="{ 'navbar-menu-active': isMobileMenuOpen }">
             <ul class="menu-items">
               <li class="menu-item" v-if="!isLoggedIn">
@@ -117,33 +135,39 @@ onMounted(() => {
                 </RouterLink>
               </li>
               <template v-if="isLoggedIn">
-                <li 
-                  v-for="item in visibleNavigationItems" 
-                  :key="item.key" 
+                <li
+                  v-for="item in visibleNavigationItems"
+                  :key="item.key"
                   class="menu-item"
                   :class="{ 'points-item': item.key === 'points' }"
                 >
-                  <RouterLink 
+                  <RouterLink
                     v-if="item.key !== 'points'"
-                    :to="item.path" 
+                    :to="item.path"
                     class="menu-link"
-                    :class="{ 
+                    :class="{
                       active: (item.key === 'home' ? route.path === item.path : route.path.startsWith(item.path)) && !(item.key === 'admin' && route.path.startsWith('/system-admin')),
                       'system-admin-link': item.key === 'systemAdmin'
                     }"
                   >
                     <span class="menu-icon">{{ item.icon }}</span>
                     <span class="menu-text">{{ item.text }}</span>
-                    <span 
-                      v-if="item.key === 'notifications' && unreadNotificationCount > 0" 
+                    <span
+                      v-if="item.key === 'notifications' && unreadNotificationCount > 0"
                       class="notification-badge"
                     >
                       {{ unreadNotificationCount > 99 ? '99+' : unreadNotificationCount }}
                     </span>
+                    <span
+                      v-if="item.key === 'feedback' && unreadFeedbackCount > 0"
+                      class="notification-badge"
+                    >
+                      {{ unreadFeedbackCount > 99 ? '99+' : unreadFeedbackCount }}
+                    </span>
                   </RouterLink>
-                  <RouterLink 
+                  <RouterLink
                     v-else
-                    :to="item.path" 
+                    :to="item.path"
                     class="points-badge menu-link"
                     :class="{ active: route.path === item.path }"
                   >
@@ -201,7 +225,7 @@ onMounted(() => {
                 <span class="social-text">contact@example.com</span>
               </div>
             </div>
-            
+
             <div class="footer-section footer-links">
               <h4 class="section-title">快速链接</h4>
               <ul class="link-list">
@@ -211,7 +235,7 @@ onMounted(() => {
                 <li><RouterLink to="/feedback">意见反馈</RouterLink></li>
               </ul>
             </div>
-            
+
             <div class="footer-section footer-services">
               <h4 class="section-title">服务项目</h4>
               <ul class="service-list">
@@ -221,7 +245,7 @@ onMounted(() => {
                 <li>取药送药</li>
               </ul>
             </div>
-            
+
             <div class="footer-section footer-help">
               <h4 class="section-title">帮助中心</h4>
               <ul class="help-list">
@@ -232,7 +256,7 @@ onMounted(() => {
               </ul>
             </div>
           </div>
-          
+
           <div class="footer-bottom">
             <div class="bottom-content">
               <p>&copy; 2026 社区老人陪诊系统 · 用心陪伴每一位老人</p>
@@ -250,7 +274,7 @@ onMounted(() => {
       </router-view>
     </template>
 
-    <MessageToast 
+    <MessageToast
       :message="messageStore.message"
       :type="messageStore.type"
       :visible="messageStore.visible"
@@ -380,14 +404,14 @@ onMounted(() => {
   font-size: 0.95rem;
 }
 
-.notification-link {
+.menu-link {
   position: relative;
 }
 
 .notification-badge {
   position: absolute;
-  top: 4px;
-  right: 8px;
+  top: -6px;
+  right: -8px;
   background: linear-gradient(135deg, #E74C3C 0%, #C0392B 100%);
   color: var(--text-white);
   font-size: 0.65rem;
@@ -642,8 +666,8 @@ onMounted(() => {
   }
 
   .footer-links,
-  .footer-services,
-  .footer-help {
+.footer-services,
+.footer-help {
     text-align: left;
   }
 }

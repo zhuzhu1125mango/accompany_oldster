@@ -20,6 +20,7 @@ export const useUserStore = defineStore('user', {
         const { user } = response.data
         this.userInfo = user
         localStorage.setItem('userInfo', JSON.stringify(user))
+        window.dispatchEvent(new Event('storage'))
         return user
       } catch (error) {
         this.error = error.response?.data?.error || '登录失败'
@@ -55,6 +56,7 @@ export const useUserStore = defineStore('user', {
     logout() {
       this.userInfo = null
       localStorage.removeItem('userInfo')
+      window.dispatchEvent(new Event('storage'))
       api.post('/auth/logout', {}, { withCredentials: true }).catch(() => {})
     },
     initFromStorage() {

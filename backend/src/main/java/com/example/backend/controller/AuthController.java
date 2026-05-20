@@ -98,6 +98,7 @@ public class AuthController {
             Map<String, Object> userMap = new HashMap<>();
             userMap.put("id", user.getId());
             userMap.put("username", user.getUsername());
+            userMap.put("name", user.getName());
             userMap.put("email", user.getEmail());
             userMap.put("phone", user.getPhone());
             String roleName = user.getRoles().stream().findFirst().map(r -> r.getName()).orElse("");

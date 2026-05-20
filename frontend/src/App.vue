@@ -94,19 +94,49 @@ const toggleMobileMenu = () => {
   isMobileMenuOpen.value = !isMobileMenuOpen.value
 }
 
+const handleStorageChange = (e) => {
+  if (e.key === 'userInfo' && e.newValue) {
+    const currentUser = JSON.parse(localStorage.getItem('userInfo') || 'null')
+    const newUser = JSON.parse(e.newValue)
+    
+    if (currentUser && newUser && currentUser.username !== newUser.username) {
+      if (confirm(`检测到账户已在其他标签页切换为: ${newUser.username}，是否刷新当前页面以同步登录状态？`)) {
+        window.location.reload()
+      }
+    } else if (!currentUser && newUser) {
+      if (confirm('检测到其他标签页已登录，是否刷新当前页面以同步登录状态？')) {
+        window.location.reload()
+      }
+    } else if (currentUser && !newUser) {
+      if (confirm('检测到其他标签页已登出，是否刷新当前页面？')) {
+        window.location.reload()
+      }
+    }
+  }
+}
+
 let notificationTimer = null
+let storageHandler = null
 
 onMounted(() => {
   if (!isAuthPage.value) {
     fetchUnreadCount()
     notificationTimer = window.setInterval(fetchUnreadCount, 10000)
   }
+  
+  storageHandler = handleStorageChange.bind(this)
+  window.addEventListener('storage', storageHandler)
 })
 
 onUnmounted(() => {
   if (notificationTimer) {
     clearInterval(notificationTimer)
     notificationTimer = null
+  }
+  
+  if (storageHandler) {
+    window.removeEventListener('storage', storageHandler)
+    storageHandler = null
   }
 })
 </script>

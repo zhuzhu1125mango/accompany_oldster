@@ -312,7 +312,7 @@ onMounted(async () => {
           </div>
 
           <button 
-            v-if="currentUser && !formData.patientName" 
+            v-if="currentUser" 
             @click="fillPatientInfo" 
             class="btn btn-secondary btn-sm fill-btn"
           >

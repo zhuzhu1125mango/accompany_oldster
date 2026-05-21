@@ -51,10 +51,10 @@ public class ServiceDataInitializer implements DataInitializer {
             return;
         }
 
-        ServiceType regularType = serviceTypeService.findByName("常规陪诊");
-        ServiceType specialistType = serviceTypeService.findByName("专科陪诊");
-        ServiceType emergencyType = serviceTypeService.findByName("急诊陪诊");
-        ServiceType longTermType = serviceTypeService.findByName("长期护理");
+        ServiceType regularType = serviceTypeService.findByName("常规陪诊").orElse(null);
+        ServiceType specialistType = serviceTypeService.findByName("专科陪诊").orElse(null);
+        ServiceType emergencyType = serviceTypeService.findByName("急诊陪诊").orElse(null);
+        ServiceType longTermType = serviceTypeService.findByName("长期护理").orElse(null);
 
         List<ServiceEntity> services = new ArrayList<>();
 

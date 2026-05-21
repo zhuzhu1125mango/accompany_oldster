@@ -37,6 +37,15 @@ public class HealthRecordServiceImpl implements HealthRecordService {
     public HealthRecord createHealthRecord(HealthRecordDTO healthRecordDTO) {
         logger.info("创建健康档案: 用户ID {}", healthRecordDTO.getUserId());
         try {
+            // 检查用户是否已存在健康档案
+            if (healthRecordDTO.getUserId() != null) {
+                User user = userRepository.findById(healthRecordDTO.getUserId())
+                        .orElseThrow(() -> new RuntimeException("用户不存在"));
+                if (healthRecordRepository.findByUser(user).isPresent()) {
+                    throw new RuntimeException("该用户已存在健康档案");
+                }
+            }
+            
             HealthRecord healthRecord = new HealthRecord();
             BeanUtils.copyProperties(healthRecordDTO, healthRecord);
 
@@ -79,7 +88,7 @@ public class HealthRecordServiceImpl implements HealthRecordService {
     public HealthRecord getHealthRecordByUserId(Long userId) {
         logger.info("根据用户ID获取健康档案: {}", userId);
         User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("用户不存在"));
-        return healthRecordRepository.findByUser(user);
+        return healthRecordRepository.findByUser(user).orElse(null);
     }
 
     @Override

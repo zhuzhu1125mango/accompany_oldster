@@ -4,6 +4,7 @@ import com.example.backend.dto.ServiceTypeDTO;
 import com.example.backend.entity.ServiceType;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ServiceTypeService {
     ServiceType createServiceType(ServiceTypeDTO serviceTypeDTO);
@@ -12,7 +13,7 @@ public interface ServiceTypeService {
     
     long count();
     
-    ServiceType findByName(String name);
+    Optional<ServiceType> findByName(String name);
     
     List<ServiceType> findAll();
     

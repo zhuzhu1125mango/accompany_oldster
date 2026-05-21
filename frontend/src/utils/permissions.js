@@ -50,7 +50,7 @@ export const NAVIGATION_ITEMS = {
     icon: '📋',
     text: '我的订单',
     path: '/orders',
-    roles: [ROLES.COMPANION, ROLES.COMMUNITY_ADMIN, ROLES.SYSTEM_ADMIN]
+    roles: [ROLES.COMPANION]
   },
   healthRecord: {
     icon: '📊',

@@ -6,6 +6,7 @@ import com.example.backend.service.SystemAdminService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -121,7 +122,12 @@ public class SystemAdminController {
     @GetMapping("/service-types")
     public ResponseEntity<List<ServiceType>> getAllServiceTypes() {
         logger.info("获取所有服务类型");
-        return ResponseEntity.ok(serviceTypeRepository.findAll());
+        try {
+            return ResponseEntity.ok(serviceTypeRepository.findAll());
+        } catch (Exception e) {
+            logger.error("获取服务类型列表失败: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     @PostMapping("/service-types")

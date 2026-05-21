@@ -116,8 +116,8 @@ function getStoredUserInfo() {
 const rolePermissions = {
   'elderly_user': ['/', '/services', '/service/:id', '/appointment', '/appointment/:serviceId', '/health-record', '/evaluations', '/profile', '/feedback', '/notifications', '/points'],
   'companion': ['/', '/services', '/service/:id', '/appointment', '/appointment/:serviceId', '/orders', '/evaluations', '/profile', '/feedback', '/notifications', '/points'],
-  'community_admin': ['/', '/services', '/service/:id', '/orders', '/health-record', '/evaluations', '/admin', '/profile', '/feedback', '/admin/feedback', '/notifications', '/statistics', '/admin/service-types', '/points'],
-  'system_admin': ['/', '/services', '/service/:id', '/orders', '/health-record', '/evaluations', '/admin', '/system-admin', '/profile', '/feedback', '/admin/feedback', '/notifications', '/statistics', '/admin/service-types', '/points']
+  'community_admin': ['/', '/services', '/service/:id', '/health-record', '/evaluations', '/admin', '/profile', '/feedback', '/admin/feedback', '/notifications', '/statistics', '/admin/service-types', '/points'],
+  'system_admin': ['/', '/services', '/service/:id', '/health-record', '/evaluations', '/admin', '/system-admin', '/profile', '/feedback', '/admin/feedback', '/notifications', '/statistics', '/admin/service-types', '/points']
 }
 
 // 不需要认证的页面

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Transactional
@@ -23,7 +24,7 @@ public class ServiceTypeServiceImpl implements ServiceTypeService {
 
     @Override
     public ServiceType createServiceType(ServiceTypeDTO serviceTypeDTO) {
-        if (serviceTypeRepository.findByName(serviceTypeDTO.getName()) != null) {
+        if (serviceTypeRepository.findByName(serviceTypeDTO.getName()).isPresent()) {
             throw new RuntimeException("服务类型已存在: " + serviceTypeDTO.getName());
         }
         ServiceType serviceType = new ServiceType();
@@ -35,7 +36,7 @@ public class ServiceTypeServiceImpl implements ServiceTypeService {
     @Override
     public void initializeServiceTypes(List<ServiceType> serviceTypes) {
         for (ServiceType serviceType : serviceTypes) {
-            if (serviceTypeRepository.findByName(serviceType.getName()) == null) {
+            if (serviceTypeRepository.findByName(serviceType.getName()).isEmpty()) {
                 serviceTypeRepository.save(serviceType);
             }
         }
@@ -47,7 +48,7 @@ public class ServiceTypeServiceImpl implements ServiceTypeService {
     }
 
     @Override
-    public ServiceType findByName(String name) {
+    public Optional<ServiceType> findByName(String name) {
         return serviceTypeRepository.findByName(name);
     }
 

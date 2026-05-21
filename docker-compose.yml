@@ -14,7 +14,7 @@ services:
       - ./backend/src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
       - ./backend/src/main/resources/db/data-dev.sql:/docker-entrypoint-initdb.d/02-data.sql
     ports:
-      - "3306:3306"
+      - "33306:3306"
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 30s
@@ -52,8 +52,8 @@ services:
       REDIS_PORT: 6379
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-production-secret-key-change-in-production}
       INIT_TEST_USERS_ENABLED: ${INIT_TEST_USERS_ENABLED:-true}
-      JPA_DDL_AUTO: update
-      SPRING_SQL_INIT_MODE: always
+      JPA_DDL_AUTO: none
+      SPRING_SQL_INIT_MODE: never
     ports:
       - "8080:8080"
     depends_on:

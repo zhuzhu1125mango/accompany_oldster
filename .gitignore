@@ -1,6 +1,11 @@
 # Compiled class files
 *.class
 
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
 # Log files
 *.log
 error.log

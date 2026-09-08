@@ -140,6 +140,18 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
+    // Spring Security 的鉴权异常需要重新抛出，交给 ExceptionTranslationFilter 返回 401/403，
+    // 否则会被下方泛化的 Exception 处理器拦截并错误地返回 500
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public void handleAccessDeniedException(org.springframework.security.access.AccessDeniedException ex) {
+        throw ex;
+    }
+
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    public void handleAuthenticationException(org.springframework.security.core.AuthenticationException ex) {
+        throw ex;
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(
             Exception ex, HttpServletRequest request) {

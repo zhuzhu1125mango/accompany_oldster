@@ -185,7 +185,10 @@ public class OrderServiceImpl implements OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("订单", orderId));
         
         OrderStatusEnum currentStatus = convertToOrderStatusEnum(order.getOrderStatus().getName());
-        
+        if (currentStatus != OrderStatusEnum.PENDING_CONFIRMATION) {
+            throw new BusinessException("当前订单状态不允许接单");
+        }
+
         if (companionId != null) {
             User companion = userRepository.findById(companionId)
                     .orElseThrow(() -> new ResourceNotFoundException("陪诊员", companionId));
@@ -249,6 +252,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional
     public Order cancelOrder(Long id, String cancelReason) {
         Order order = updateOrderStatus(id, OrderStatusEnum.CANCELLED, o -> {
             o.setCancelTime(LocalDateTime.now());

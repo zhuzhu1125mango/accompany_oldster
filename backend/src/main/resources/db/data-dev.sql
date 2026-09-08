@@ -3,6 +3,7 @@
 -- 仅在 dev profile 或 spring.sql.init.mode=embedded 时加载
 -- 生产环境通过 application-prod.properties 的 spring.sql.init.mode=never 禁止加载
 -- ============================
+SET NAMES utf8mb4;
 
 -- 测试用户数据（密码统一为：password123，使用 BCrypt 加密）
 INSERT INTO users (username, password, name, phone, email, address, age, gender, status) VALUES

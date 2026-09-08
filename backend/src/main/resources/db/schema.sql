@@ -1,5 +1,6 @@
 -- 数据库建表SQL语句
 -- 社区老人陪诊系统
+SET NAMES utf8mb4;
 
 -- 角色表
 CREATE TABLE roles (
@@ -172,6 +173,7 @@ CREATE TABLE evaluations (
     provider_id INT NOT NULL,
     rating INT NOT NULL,
     comment TEXT,
+    tags VARCHAR(255),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
@@ -196,6 +198,7 @@ CREATE TABLE feedbacks (
 CREATE TABLE login_logs (
     id INT PRIMARY KEY AUTO_INCREMENT,
     username VARCHAR(50) NOT NULL,
+    user_id INT,
     ip_address VARCHAR(50),
     user_agent VARCHAR(255),
     login_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

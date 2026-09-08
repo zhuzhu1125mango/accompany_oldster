@@ -53,13 +53,12 @@ public class OrderController extends BaseController {
         logger.info("确认订单/接单: 订单ID={}, 当前用户ID={}", id, currentUser.getId());
         Order order = orderService.getOrderById(id);
         
-        Long companionId = null;
-        if (isCompanion(currentUser)) {
-            companionId = currentUser.getId();
-        } else if (!isAdmin(currentUser) && !order.getUser().getId().equals(currentUser.getId())) {
+        // 接单仅限陪诊员：老人/管理员确认会导致订单无陪诊员进入"待服务"
+        if (!isCompanion(currentUser)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        
+        Long companionId = currentUser.getId();
+
         Order updatedOrder = orderService.confirmOrder(id, companionId);
         OrderDTO responseDTO = convertToDTO(updatedOrder);
         return ResponseEntity.ok(responseDTO);
